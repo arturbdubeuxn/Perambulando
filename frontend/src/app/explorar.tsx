@@ -996,7 +996,7 @@ export default function ExploreScreen() {
 
           {token && (
             <View style={[styles.sectionBox, styles.forYouBox]}>
-              <View style={styles.sectionHeadingCopy}>
+              <View>
                 <Text accessibilityRole="header" style={styles.sectionTitle}>Para você</Text>
                 {preferencesState === 'ready' && preferenceIds.length > 0 && (
                   <>
