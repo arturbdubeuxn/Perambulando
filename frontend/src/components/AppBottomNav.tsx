@@ -47,7 +47,7 @@ export default function AppBottomNav(props: AppBottomNavProps) {
         <View style={styles.content}>
           <NavItem active={props.active === 'panel'} activeIcon="grid" icon="grid-outline" label="Painel" onPress={() => go('/painel')} />
           <NavItem active={props.active === 'events'} activeIcon="calendar" icon="calendar-outline" label="Meus eventos" onPress={() => go('/meus_eventos')} />
-          <NavItem active={props.active === 'create'} activeIcon="add-circle" icon="add-circle-outline" label="Criar evento" onPress={() => go('/')} />
+          <NavItem active={props.active === 'create'} activeIcon="add-circle" icon="add-circle-outline" label="Criar evento" onPress={() => go('/criar_evento' as Href)} />
           <NavItem active={props.active === 'commerce'} activeIcon="storefront" icon="storefront-outline" label="Comércio" onPress={() => go({ pathname: '/comercio', params: { gestao: '1' } } as Href)} />
         </View>
       </View>
