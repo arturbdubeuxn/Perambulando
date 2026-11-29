@@ -10,3 +10,7 @@ docs/pdf
 *.user
 *.suo
 
+
+.env*
+**/.env*
+backend/**/appsettings.Development.json
