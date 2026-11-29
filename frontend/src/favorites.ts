@@ -3,6 +3,18 @@ const listeners = new Set<() => void>();
 let sessionKeys: string[] = [];
 let storageFailed = false;
 
+function favoritesKey() {
+  try {
+    const token = (globalThis as { sessionStorage?: { getItem: (key: string) => string | null } }).sessionStorage?.getItem('perambulando.accessToken') ?? '';
+    const payload = token.split('.')[1];
+    const decode = (globalThis as { atob?: (data: string) => string }).atob;
+    const sub = payload && decode ? (JSON.parse(decode(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: string }).sub : '';
+    return `${favoritesStorageKey}.${sub || 'guest'}`;
+  } catch {
+    return `${favoritesStorageKey}.guest`;
+  }
+}
+
 function validKeys(value: unknown): string[] {
   return Array.isArray(value) ? [...new Set(value.filter((key): key is string => typeof key === 'string' && /^(host|programming):[1-9]\d*$/.test(key)))] : [];
 }
@@ -11,7 +23,7 @@ export function getFavoriteKeys(): string[] {
   try {
     const storage = (globalThis as { localStorage?: { getItem: (key: string) => string | null } }).localStorage;
     if (storage && !storageFailed) {
-      sessionKeys = validKeys(JSON.parse(storage.getItem(favoritesStorageKey) ?? '[]'));
+      sessionKeys = validKeys(JSON.parse(storage.getItem(favoritesKey()) ?? '[]'));
     }
   } catch {
     // Preserve the current session if browser storage is unavailable.
@@ -25,7 +37,7 @@ export function storeFavoriteKeys(keys: string[]): boolean {
   try {
     const storage = (globalThis as { localStorage?: { setItem: (key: string, value: string) => void } }).localStorage;
     if (storage) {
-      storage.setItem(favoritesStorageKey, JSON.stringify(sessionKeys));
+      storage.setItem(favoritesKey(), JSON.stringify(sessionKeys));
       persisted = true;
       storageFailed = false;
     } else {
@@ -49,7 +61,7 @@ export function setLocalFavorite(key: string, active: boolean) {
 export function subscribeToFavorites(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === favoritesStorageKey || event.key === null) {
+    if (event.key === favoritesKey() || event.key === null) {
       storageFailed = false;
       listener();
     }
