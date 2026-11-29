@@ -526,7 +526,7 @@ export default function MyEventsScreen() {
                 <View style={styles.actionRow}>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => router.push('/')}
+                    onPress={() => router.push('/criar_evento')}
                     style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}
                   >
                     <Text style={styles.primaryActionIcon}>+</Text>
@@ -563,7 +563,7 @@ export default function MyEventsScreen() {
                   </Text>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => router.push('/')}
+                    onPress={() => router.push('/criar_evento')}
                     style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}
                   >
                     <Text style={styles.outlineButtonText}>Criar evento</Text>
