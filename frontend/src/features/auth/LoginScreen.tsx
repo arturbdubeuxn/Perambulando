@@ -74,7 +74,14 @@ export default function LoginScreen() {
       // Não deixamos a senha na tela. replace evita que o "voltar" reabra o login.
       setForm(emptyForm);
       setStatus('success');
-      router.replace(AFTER_LOGIN_ROUTE);
+      let destination: Href = AFTER_LOGIN_ROUTE;
+      try {
+        const base = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5014').replace(/\/$/, '');
+        const response = await fetch(`${base}/api/Host/GetAllHostsbyUserId`, { headers: { Accept: 'application/json', Authorization: `Bearer ${result.accessToken}` } });
+        const hosts = response.ok ? await response.json() : [];
+        if (Array.isArray(hosts) && hosts.length > 0) { destination = '/meus_eventos' as Href; }
+      } catch { /* sem host: segue para o Explorar */ }
+      router.replace(destination);
     } catch (error) {
       setFormError(describeLoginError(error));
       setStatus('error');
