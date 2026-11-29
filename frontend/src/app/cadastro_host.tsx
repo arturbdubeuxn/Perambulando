@@ -466,7 +466,7 @@ export default function HostRegistrationScreen() {
         router.replace({ pathname: '/comercio', params: { gestao: '1' } });
         return;
       case 'criar_evento':
-        router.replace('/criar_evento');
+        router.replace('/criar_evento' as never);
         return;
       case 'home':
         router.replace('/home');
@@ -491,7 +491,7 @@ export default function HostRegistrationScreen() {
         router.replace({ pathname: '/comercio', params: { gestao: '1' } });
         return;
       case 'criar_evento':
-        router.replace('/criar_evento');
+        router.replace('/criar_evento' as never);
         return;
       case 'painel':
         router.replace('/painel');
