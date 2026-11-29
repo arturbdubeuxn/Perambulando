@@ -395,7 +395,10 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
               </View>
-              <Pressable accessibilityRole="button" onPress={() => router.replace("/sair")} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+              <Pressable accessibilityRole="button" onPress={() => router.push("/meus_eventos" as never)} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+          <Text style={styles.primaryButtonText}>Area do host</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.replace("/sair")} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
                 <Text style={styles.primaryButtonText}>Sair da conta</Text>
               </Pressable>
             </>
