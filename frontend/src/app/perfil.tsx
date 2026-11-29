@@ -351,7 +351,7 @@ export default function ProfileScreen() {
               {state === 'unauthenticated' ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => router.replace({ pathname: '/cadastro_host', params: { origem: 'perfil' } })}
+                  onPress={() => router.replace('/login')}
                   style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
                 >
                   <Text style={styles.primaryButtonText}>Ir para cadastro e acesso</Text>
