@@ -22,7 +22,7 @@ function storageKey() {
   // Separate visitor drafts and authenticated sessions without persisting the JWT.
   const token = roadmapToken();
   let hash = 0;
-  for (const character of token) { hash = (hash * 31 + character.charCodeAt(0)) | 0; }
+  const subject = (() => { try { return String(JSON.parse((globalThis as { atob?: (data: string) => string }).atob!(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub ?? token); } catch { return token; } })(); for (const character of subject) { hash = (hash * 31 + character.charCodeAt(0)) | 0; }
   return `perambulando.roadmap.${token ? hash : 'guest'}`;
 }
 
