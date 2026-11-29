@@ -395,6 +395,9 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
               </View>
+              <Pressable accessibilityRole="button" onPress={() => router.replace("/sair")} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+                <Text style={styles.primaryButtonText}>Sair da conta</Text>
+              </Pressable>
             </>
           ) : null}
         </ScrollView>
