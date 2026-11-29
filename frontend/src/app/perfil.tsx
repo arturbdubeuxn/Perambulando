@@ -35,7 +35,6 @@ const colors = {
 
 const apiBaseUrl = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5014').replace(/\/$/, '');
 const accessTokenStorageKey = 'perambulando.accessToken';
-const preferenceNames = ['Gastronomia', 'Teatro', 'Esportes', 'Infantil', 'Gratuito', 'Comércio'];
 const maxPreferences = 3;
 
 type Category = { id: number; name: string; isActive: boolean };
@@ -66,12 +65,7 @@ function FeedPreferences({ accessToken }: { accessToken: string }) {
       if (signal.aborted) {
         return;
       }
-      setCategories(preferenceNames.flatMap((name) => {
-        const category = catalog.find((item) =>
-          item.isActive !== false && normalizeCategoryName(item.name) === normalizeCategoryName(name),
-        );
-        return category ? [{ ...category, name }] : [];
-      }));
+      setCategories(catalog.filter((item) => item.isActive !== false));
       setSelectedIds(preferences.map(({ id }) => id));
       setLoadState('ready');
     }).catch(() => {
