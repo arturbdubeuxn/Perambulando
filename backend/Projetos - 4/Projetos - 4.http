@@ -206,12 +206,11 @@ Accept: application/json
 Authorization: Bearer {{createHost.response.body.$.auth.accessToken}}
 
 ### HOST - Consultar o perfil e as programações ativas (200)
-# O controller atual exige autenticação nesta action.
+# Consulta pública; JWT opcional quando houver uma sessão.
 # Execute createHost antes. Antes de criar programações, programmings deve ser [].
 # @name hostDetails
 GET {{Projetos___4_HostAddress}}/api/Host/Details/{{createHost.response.body.$.result.id}}
 Accept: application/json
-Authorization: Bearer {{createHost.response.body.$.auth.accessToken}}
 
 ### HOST - Consultar funcionamento semanal (200; days vazio = ainda não configurado)
 # Exige dono ou ADMIN confirmado pelo servidor; somente gastronomia e comércio.
@@ -401,10 +400,10 @@ Authorization: Bearer {{createHost.response.body.$.auth.accessToken}}
 ### HOST - Conferir programações pelo perfil do host (200)
 # A antiga action /api/Programming/{hostId}/GetAllProgrammingsbyHostId não existe.
 # O perfil do host retorna suas programações no campo programmings.
+# Consulta pública, sem necessidade de JWT.
 # @name hostDetailsAfterProgramming
 GET {{Projetos___4_HostAddress}}/api/Host/Details/{{createHost.response.body.$.result.id}}
 Accept: application/json
-Authorization: Bearer {{createHost.response.body.$.auth.accessToken}}
 
 ### PROGRAMMING - Consultar detalhes públicos (200, sem login)
 # Execute createProgrammingAfterHost antes. Usa o ID da programação criada.
@@ -1014,10 +1013,9 @@ Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ### HOST PHOTOS - Listar fotos ativas (gastronomia/comércio)
 GET {{Projetos___4_HostAddress}}/api/Host/{{HostId}}/GetAllHostsPhotos
-Authorization: Bearer {{login.response.body.$.accessToken}}
 Accept: application/json
 
-### HOST PHOTOS - Cadastrar URL (dono ou ADMIN)
+### HOST PHOTOS - Cadastrar URL (responsável pelo estabelecimento, com papel HOST ou ADMIN)
 # @name createHostPhoto
 POST {{Projetos___4_HostAddress}}/api/Host/CreateHostPhoto
 Authorization: Bearer {{login.response.body.$.accessToken}}
@@ -1028,7 +1026,7 @@ Content-Type: application/json
   "photoUrl": "https://example.com/foto-estabelecimento.jpg"
 }
 
-### HOST PHOTOS - Desativar foto pelo ID (204 sem corpo)
+### HOST PHOTOS - Desativar foto pelo ID (responsável pelo estabelecimento; 204 sem corpo)
 DELETE {{Projetos___4_HostAddress}}/api/Host/DeleteHostPhoto/{{createHostPhoto.response.body.$.id}}
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
@@ -1044,6 +1042,9 @@ Authorization: Bearer {{login.response.body.$.accessToken}}
 ### NEARBY - Outra faixa/página
 GET {{Projetos___4_HostAddress}}/api/Nearby/GetNearMe?latitude=-8.063&longitude=-34.873&distanceRange=1&skip=10
 Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### NEARBY - Para você (público; IDs de gastronomia e comércio no banco de demonstração)
+GET {{Projetos___4_HostAddress}}/api/Nearby/GetNearMe?latitude=-8.032&longitude=-34.895&maxDistanceKm=20&categoriesId=1&categoriesId=6&includePreferredHosts=true
 
 ### NEARBY - Cinco programações mais próximas (público, sem limite de distância)
 # Exclui a origem; retorna somente programações ativas/futuras, pageSize=5.

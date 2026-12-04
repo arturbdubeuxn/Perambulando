@@ -1,5 +1,113 @@
 # Arquitetura e separação entre frontend e backend
 
+## Desativação de estabelecimento pela gestão — 28/11/2026
+
+Em Meus estabelecimentos → Editar estabelecimento e horários, o formulário exibe o botão vermelho **Desativar estabelecimento** quando o perfil ativo consta entre os estabelecimentos da conta. A confirmação informa o impacto nas listagens públicas. O frontend envia `PATCH /api/Host/{hostId}/Delete` com JWT e sem corpo, usando o ID do perfil em edição. Após o `204`, limpa a seleção local se ela apontava para esse perfil e volta para Meus estabelecimentos, que consulta a lista atualizada. Em caso de erro, o formulário e a sessão permanecem disponíveis.
+
+TypeScript, ESLint e exportação Expo Web passaram. No Chrome com API simulada, foram verificados o botão vermelho somente em edição, cancelamento sem requisição, falha 404, bloqueio de clique repetido, JWT, sucesso 204 e retorno à lista com a sessão e o outro estabelecimento preservados. Nenhum cadastro real foi desativado durante a validação.
+
+## Botão de roteiro nos cartões de Explorar — 28/11/2026
+
+Os cartões de Destaques da semana, agenda completa, Para você, Estabelecimentos no Recife, Seus favoritos e Mais próximos de você usam um contorno comum que inclui o botão de roteiro. A área de conteúdo preenche o espaço até o rodapé para manter os botões alinhados dentro de cada carrossel.
+
+TypeScript, ESLint e exportação Expo Web passaram. O Chrome com API simulada confirmou o botão dentro dos 20 cartões renderizados e que adicionar uma programação ao roteiro mantém a página Explorar aberta.
+
+## Locais próximos em grade — 28/11/2026
+
+As páginas de detalhes de programações e estabelecimentos exibem locais próximos em duas colunas, tanto na consulta principal quanto nas consultas complementares. Cada cartão reúne imagem, nome, categoria, distância, acesso aos detalhes e ação de roteiro. A ordem dos resultados permanece por distância e, quando há quantidade ímpar, o último cartão mantém a largura de uma coluna.
+
+TypeScript, ESLint e exportação Expo Web passaram. O Chrome com API simulada confirmou as duas colunas a 360 e 760 px, a largura do último cartão e a presença do botão de roteiro em cada cartão.
+
+## Agendas e consultas de proximidade complementares — 28/11/2026
+
+Em Explorar, **Ver agenda completa** aparece em Destaques da semana quando não há busca ou categoria aplicada. Consulta `GET /api/Programming/GetAllProgrammings` em páginas de dez, inclui datas passadas e futuras e reutiliza favoritos e roteiro. O destaque principal continua com `Programming/Filter`.
+
+No **Para você**, os cartões de programação exibem dia e mês no mesmo selo dos destaques. O carrossel continua usando `Nearby/GetNearMe` para manter a ordem por distância. Para preencher as datas, o frontend cruza os IDs do carrossel com o retorno de `GET /api/Programming/GetUserProgrammingPreferences`, autenticado com JWT, e consulta `Programming/Details/{programmingId}` quando a data de um resultado não vem na lista de preferências.
+
+Nos detalhes da programação, **Explorar somente programações próximas** usa `GET /api/Nearby/GetNearProgramming/{programmingId}` para mostrar outras programações, sem limite de raio, em páginas de cinco. Nos detalhes do estabelecimento, **Ver locais em até 2 km** usa JWT em `GET /api/Nearby/GetNearHost/{hostId}` e oculta os eventos do próprio estabelecimento. Os detalhes continuam mostrando a lista mista existente de até cinco locais, inclusive para visitantes, por `Nearby/GetNearMe`.
+
+Validação em 28/11/2026: exportação Expo Web, TypeScript, ESLint e 11 testes de proximidade e detalhes passaram. A API temporária com PostgreSQL local confirmou os quatro contratos, paginação pública, raio de 2 km e exigência de JWT nas duas rotas protegidas. O Chrome com API simulada verificou a paginação, a exclusão dos eventos do próprio estabelecimento e a proximidade pública. Após o ajuste do Para você, o Chrome também confirmou datas nos cartões, consulta de detalhes quando a data falta na resposta de preferências, ordem do carrossel e remoção do botão de agenda por categorias. A integração foi feita no frontend, sem alteração de backend, contratos, banco ou protótipo externo.
+
+## Galeria de fotos dos estabelecimentos — 28/11/2026
+
+Os detalhes de Gastronomia e Comércio exibem “Fotos do estabelecimento” entre Sobre o estabelecimento e Dias e horários. A galeria pública lê as fotos ativas, aparece quando há fotos e amplia as miniaturas ao toque. Em Meus estabelecimentos, a interface confirma que o estabelecimento pertence à conta antes de oferecer inclusão por URL com prévia e remoção com confirmação. As alterações atualizam a galeria depois da confirmação da API. A capa, o endereço, os horários, os favoritos e o roteiro mantêm seus fluxos.
+
+O backend usa as três rotas de galeria já existentes. A desativação agora verifica a propriedade antes de alterar a foto. Build, TypeScript e ESLint passaram. A API temporária confirmou a listagem pública e o 401 nas gravações anônimas, sem gravar no PostgreSQL real. Um teste do serviço com dependências simuladas confirmou inclusão, listagem, remoção pelo responsável e recusa sem alteração de estado. A revisão visual no navegador permanece pendente. O protótipo externo não foi encontrado nos caminhos disponíveis. Os exemplos de galeria no arquivo `Projetos - 4.http` foram revisados.
+
+## Favoritos em duas colunas — 27/11/2026
+
+Acima da grade, os filtros exibem as categorias presentes nos favoritos. Programações entram por categoria ativa e pelo indicador de gratuidade. Estabelecimentos entram pelo tipo, então Gastronomia e Comércio podem mostrar os dois tipos de cartão. A seleção múltipla mostra itens de qualquer categoria marcada e “Todas” limpa a seleção. TypeScript e ESLint passaram após o ajuste dos filtros. A revisão visual no navegador permanece pendente.
+
+A tela `/favoritos` exibe programações e estabelecimentos na mesma grade de duas colunas, com rolagem vertical e largura dos cartões calculada pela área disponível. A imagem se ajusta à largura do cartão e o último item de uma coleção ímpar mantém a largura de uma coluna. TypeScript, ESLint e `git diff --check` passaram. A revisão visual no navegador permanece pendente.
+
+## Hierarquia visual de Explorar — 27/11/2026
+
+Explorar apresenta caixas arredondadas com fundos suaves: pêssego em Qual é a sua vibe?, areia em Destaques da semana, lavanda em Para você, azul acinzentado em Estabelecimentos no Recife e verde sálvia em Mais próximos de você. Os textos identificam a função de cada seção. Os cartões destacam a data da programação, o tipo do estabelecimento e a distância, conforme o contexto.
+
+TypeScript, ESLint e `git diff --check` passaram. A revisão visual no navegador permanece pendente.
+
+## Mapa do estabelecimento — 27/11/2026
+
+Os detalhes do estabelecimento exibem “Onde fica” depois de Dias e horários e antes dos próximos eventos. A seção compartilha com os detalhes de programação o mapa OpenFreeMap na web, o endereço e o link para Google Maps. Em Android e iOS, o cartão abre o aplicativo de mapas, seguindo o comportamento da página de programação. A localização usa o endereço cadastrado. O mapa e a lista de locais próximos compartilham a coordenada resolvida, e o usuário pode tentar localizar o endereço novamente em caso de falha.
+
+Nos detalhes, o mapa usa os pins do catálogo com a imagem do estabelecimento ou da programação. Se a imagem estiver ausente ou falhar, o pin mostra a inicial. O ponto azul identifica a posição do usuário e aparece quando a localização está autorizada. O botão “Mostrar minha localização” permite solicitar acesso no navegador.
+
+TypeScript, ESLint e 11 testes de endereço e proximidade passaram após o ajuste dos marcadores em 27/11/2026. A revisão visual do mapa e da permissão no navegador permanece pendente.
+
+## Para você em Explorar — 27/11/2026
+
+O carrossel aparece para usuários autenticados entre Destaques da semana e Estabelecimentos no Recife. Explorar relê as preferências da conta ao receber foco e consulta `GET /api/Nearby/GetNearMe` com os IDs das categorias, `IncludePreferredHosts=true` e raio de 20 km. A origem usa a localização autorizada ou o Marco Zero, indicado na interface. A seção oferece acesso ao perfil quando ainda não há preferências.
+
+O parâmetro opcional de busca acrescenta estabelecimentos de Gastronomia ou Comércio quando a categoria correspondente foi selecionada, inclusive se houver uma programação no mesmo endereço. As programações ativas e ainda em andamento ou futuras entram por vínculo com qualquer categoria selecionada. A API ordena os dois tipos juntos por distância antes de paginar. O formato de resposta e o comportamento dos consumidores que omitem o parâmetro foram preservados.
+
+Build do backend, TypeScript e ESLint passaram. A API temporária e o PostgreSQL local confirmaram o filtro de Gastronomia, Comércio e Teatro, a paginação, a ordem crescente e o comportamento sem o parâmetro. A interação no navegador permanece pendente. O protótipo externo está indisponível no caminho configurado nesta máquina; o novo parâmetro tem exemplo no arquivo `Projetos - 4.http`.
+
+## Preferências de Feed no perfil — 27/11/2026
+
+`/perfil` mostra o cartão antes de Dados cadastrais. O frontend consulta `Category/GetallCategories` e carrega as escolhas da conta por `Category/GetUserCategoriesPreferences` com JWT. As opções usam os IDs ativos do catálogo para Gastronomia, Teatro, Esportes, Infantil, Gratuito e Comércio. Cada alteração salva automaticamente a seleção completa por `PUT Category/EditCategoryToUser`, com limite de três opções. Se houver preferências fora da lista exibida, o cartão indica que elas serão substituídas na próxima alteração.
+
+A carga [PreferenciasDeFeed.sql](sql/PreferenciasDeFeed.sql) pode ser repetida em um banco com o schema aplicado. Ela reutiliza registros existentes, reativa uma correspondência se necessário e cria as categorias ausentes. TypeScript e ESLint passaram. As seis categorias ativas foram verificadas no PostgreSQL local e no GET público da API. A revisão visual e a gravação autenticada pelo navegador permanecem pendentes.
+
+## Gestão de roteiro pelo visitante — 27/11/2026
+
+`RoadmapScreen.tsx`, exposto em `/roteiro`, consome os cinco endpoints de Roadmap para criação, consulta, listagem, edição e desativação. `roadmap.ts` concentra contratos, estado compartilhado do rascunho, persistência no navegador e validações de horário; `RoadmapButton.tsx` é reutilizado nos cards e mapa para inclusão/remoção com feedback verde e animação. A timeline permite alterar horários e adicionar paradas com união de tipos de local e categorias de evento. Respeita os limites de autorização atuais: visitantes criam versões públicas, indexam seus IDs no `localStorage` e as consultam novamente por `Details`; a gestão remota usa JWT de proprietário. Os cards alteram o rascunho e a página Roteiro salva explicitamente.
+
+“Meus roteiros” fica disponível nos dois modos. Sem conta, lista somente os roteiros salvos naquele navegador e não afirma propriedade remota; alterar uma versão pública anônima continua criando outra versão, pois o backend não permite PUT/PATCH sem proprietário. Com JWT, a mesma seção usa `GetAllRoadmapsByUserId` e preserva edição/exclusão. Um roteiro anônimo já presente no rascunho anterior é migrado para o índice local ao abrir a página. Falhas temporárias de consulta não apagam os IDs locais.
+
+O chat anterior foi movido para `/roteiro_ia`, mantendo TravelChat e acrescentando inclusão na timeline. Backend, banco e dependências preservados. Cobertura de chamadas atualizada para 39/51 endpoints, com 12 sem uso identificado. ESLint e TypeScript foram aprovados; os 12 testes específicos de roteiro passaram, incluindo listagem anônima local e seleção automática do fluxo JWT. Detalhes da implementação, validações e pendências em [roteiros e timeline](validacoes/roteiros-timeline-2026-11-27.md). As seções de auditoria/chat abaixo registram o estado anterior a essa integração.
+
+## Auditoria das integrações — 27/11/2026
+
+O inventário estático atual identificou 51 endpoints de negócio: 34 têm chamadas no aplicativo e 17 não. Entre os não consumidos estão os cinco de Roadmap, três de galeria de host, desativação de host, edição/exclusão de conta, duas consultas específicas de proximidade e quatro consultas de programação. O chat utiliza TravelChat, enquanto os locais próximos utilizam GetNearMe; esses fluxos não integram automaticamente Roadmap/GetNearHost/GetNearProgramming. Consulte [rotas, evidências e limitações da auditoria](validacoes/cobertura-endpoints-frontend-2026-11-27.md). Não houve alteração de implementação nem testes de execução nesta análise.
+
+## Chat para planejar o passeio — 27/11/2026
+
+`/explorar` oferece Montar roteiro com IA abaixo da busca e abre a rota plana `/roteiro_ia`, cuja interface fica em `TravelChatScreen.tsx`. `travelChat.ts` envia `{ text }` a `POST /api/TravelChat/Messages`, público, com JWT opcional e fallback anônimo único em 401. A resposta existente contém programações e hosts, apresentados em cards de detalhes. Não há histórico enviado ao modelo, sequência definitiva, garantia de horários compatíveis ou persistência de roteiro nesta etapa. As mensagens da sessão permanecem na pilha ao abrir e voltar dos detalhes.
+
+A integração depende do serviço de interpretação configurado no backend; URL/chave do provedor permanecem no servidor. Sem configuração/disponibilidade, o chat mostra erro e nova tentativa. Nenhum backend, banco ou pacote alterado. Cinco testes Node e fluxo no Edge com API simulada validados; provedor real e dispositivo físico pendentes. Foi corrigido também o aninhamento do botão de favorito nos cards de programação da entrada. Consulte [contrato, validações e limites](validacoes/chat-roteiro-2026-11-27.md). PDFs preservados.
+
+Padronização visual de 27/11/2026: `HostDetailsScreen` posiciona o coração sobre a foto principal, seguindo dimensões, cores, sombra e afastamento das postagens de Explorar. O cabeçalho mantém voltar e marca. `useFavorite`, armazenamento local e integração existente permanecem iguais. Lint, TypeScript e conferência de posição/clique no Edge com API simulada aprovados; backend e banco preservados. Detalhes em [favoritos sem login](validacoes/favoritos-sem-login-2026-11-27.md).
+
+## Favoritos de visitante nos detalhes — 27/11/2026
+
+`favorites.ts` centraliza o armazenamento já utilizado (`perambulando.exploreFavorites`) e notificações entre telas/abas; `useFavorite` é compartilhado por programação e estabelecimento. Visitantes adicionam/removem sem login e mantêm a coleção neste navegador. Explorar/Favoritos reutilizam as funções, atualizam corações e preservam dados locais quando a API não responde. Com JWT existente, programações continuam usando o FavoriteController; não há emissão de JWT de visitante nem chamada de favorito de host, que o backend não oferece. Falhas de sincronização são informadas, mantendo a alteração local. Não foi criada fila offline durável. Backend, contratos e banco preservados. Validações e limitações em [favoritos sem login](validacoes/favoritos-sem-login-2026-11-27.md); integração com conta real pendente. PDFs preservados.
+
+## Proximidade ao final do perfil de estabelecimento — 27/11/2026
+
+`HostDetailsScreen` acrescenta `NearbyPlaces` depois do histórico. Os cinco outros locais são consultados pelo endpoint público `Nearby/GetNearMe`, com origem no endereço do host, sem pedir a localização do usuário. A lista exclui o host atual e suas programações e completa os resultados por paginação, sem duplicatas. A localização foi extraída da programação para `addressLocation.ts`, enquanto `loadNearbyPlaces` e `formatDistance` em `nearbyPins.ts` são reutilizados pelas duas páginas. Há carregamento, vazio, erro, nova tentativa e cancelamento ao sair. Sem backend, banco ou pacote novo. Lint, TypeScript, 21 testes Node e navegação no Edge com API simulada aprovados; integração real pendente. Consulte [implementação e validações](validacoes/estabelecimento-proximos-2026-11-27.md).
+
+## Categorias do mapa por união — 27/11/2026
+
+`/perto_de_voce` mantém todos os IDs em `CategoriesId`, usando a união já existente na API. Ao filtrar, busca todas as páginas, consolida tipo/ID e avança o cursor pelos registros originais. `resolveNearbyPins` preserva o host correspondente a eventos futuros filtrados, com pin azul, e mantém a troca temporal pelo evento durante a duração. A seleção mostra uma legenda de soma; controles ignoram respostas antigas após trocar categorias. Sem filtro, permanece a paginação manual. Backend, contratos e banco não alterados. Lint, TypeScript, testes Node e cenários no Edge com API simulada validados; integração real pendente. Detalhes em [categorias combinadas](validacoes/categorias-mapa-2026-11-27.md).
+
+## Pins por horário e mapa do evento — 27/11/2026
+
+O usuário manteve a restrição de não alterar o backend. `nearbyPins.ts` consulta os detalhes públicos para reconstituir hosts que a API oculta por terem eventos futuros, usando o ponto retornado pelo Nearby no mesmo AddressId. No mapa, gastronomia/comércio recebem pin azul antes/depois e pin de evento durante `início <= agora < término`; o timer acompanha as transições. Paginação usa os registros originais, antes da consolidação. Filtros de categoria não introduzem hosts fora do filtro; produtores e eventos em outros endereços preservam seus resultados.
+
+`NearbyMap.tsx` passou a ser reutilizado pelos detalhes da programação. As 75 referências de endereço da carga foram conferidas com OSM e limites de bairros municipais e guardadas em `frontend/assets/enderecos-demonstracao-recife.json`. Correspondência exata do endereço permite usar o mesmo ponto do PostGIS sem geocodificar novamente o lote, incluindo eventos passados. Para outros endereços, o cache de geocodificação passou a considerar todos os campos e a busca deixou de usar somente CEP. A proximidade continua usando os endpoints existentes, com origem no evento selecionado. Sem novas dependências ou pastas.
+
+Lint, TypeScript, 16 testes Node e exportação Web aprovados. Edge com retrato do banco e respostas HTTP simuladas verificou histórico/agenda, origem da consulta de proximidade, pins clicáveis e troca automática por horário. API de aplicação não estava ativa e não foi iniciada; integração HTTP real permanece pendente. Fontes, backup e limites em [agenda e localização](validacoes/agenda-enderecos-2026-11-27.md). PDFs preservados.
+
 Atualização: 03/11/2026.
 
 ## Objetivo da separação
@@ -679,11 +787,11 @@ Validações realizadas: ESLint nos quatro arquivos envolvidos, TypeScript com `
 
 ## Detalhes da programação e proximidade — 23/11/2026
 
-Os cards de `/explorar` passaram a abrir `/programacao/[programmingId]`. A tela consulta o endpoint público `GET /api/Programming/Details/{id}` e apresenta, na ordem vertical da experiência mobile: imagem e identificação da programação, data e endereço, descrição/categorias, mapa, eventos próximos, host responsável e ação de ingresso. Compartilhamento, favorito e interações reutilizam os contratos existentes; favorito e consulta de proximidade dependem do JWT da sessão.
+Os cards de `/explorar` passaram a abrir `/programacao/[programmingId]`. A tela consulta o endpoint público `GET /api/Programming/Details/{id}` e apresenta, na ordem vertical da experiência mobile: imagem e identificação da programação, data e endereço, descrição/categorias, mapa, locais próximos, host responsável e ação de ingresso. Compartilhamento, favorito e interações reutilizam os contratos existentes; favoritos vinculados à conta dependem do JWT da sessão.
 
 Como o `AddressDetailsDTO` atual não expõe as coordenadas persistidas, o mapa do frontend geocodifica os dados registrados pelo host, guarda o resultado na sessão e exibe um mapa interativo do OpenStreetMap com marcador. Para evitar falha por complemento ou bairro divergente, a resolução tenta progressivamente logradouro/número/cidade/CEP, CEP, logradouro/número/cidade e logradouro/cidade, respeitando intervalo entre tentativas e sem recuar para o centro genérico da cidade. Também é disponibilizado um link de pesquisa direta no Google Maps. Falha ou ausência de correspondência possui estado explícito; nenhuma chave de geocodificação do backend é enviada ao navegador.
 
-`GET /api/Nearby/GetNearProgramming/{programmingId}` continua sendo a fonte de verdade para proximidade. A action agora é pública e retorna somente as cinco programações ativas/futuras mais próximas, sem limite máximo de distância, preservando a ordem por `DistanceMeters` calculada pelo PostGIS. O frontend busca os detalhes públicos desses eventos para apresentar categoria. Um evento distante continua visível enquanto não existirem cinco alternativas mais próximas.
+Em 24/11/2026, a seção visual foi renomeada de “Eventos próximos” para “Locais próximos” e passou a consumir o `GET /api/Nearby/GetNearMe` público usando a coordenada resolvida do evento, raio de 20 km e paginação existente. O frontend exclui a própria programação, mantém os cinco primeiros resultados pela ordem de `DistanceMeters` e aceita tanto `Programming` quanto `Host`. Para programações, consulta os detalhes públicos e mostra a primeira categoria; hosts recebem o rótulo “Estabelecimento”. Cards de programação abrem seus detalhes e cards de host direcionam à listagem de Comércio.
 
 Validações: ESLint nos dois arquivos da jornada e TypeScript com `--noEmit` aprovados. Nenhum arquivo de backend, contrato, banco, protótipo externo ou PDF foi alterado. A correspondência visual do mapa depende da qualidade do endereço cadastrado e do serviço cartográfico; expor diretamente a coordenada persistida exigiria futura ampliação do DTO no backend, fora do escopo desta entrega.
 
@@ -693,7 +801,7 @@ Criada a rota `/perto_de_voce`, acessível pela aba correspondente de Explorar e
 
 Depois da permissão, latitude e longitude atuais são enviadas somente como query string autenticada para `GET /api/Nearby/GetNearMe`. A tela permite as quatro faixas já aceitas pelo backend (até 2 km, 2–5 km, 5–10 km e 10–20 km), conserva a ordenação por `DistanceMeters`, pagina de dez em dez e diferencia programações de estabelecimentos. Programções abrem seus detalhes; o contrato atual não fornece uma rota de detalhe de host ao item de proximidade, portanto o card de estabelecimento permanece informativo.
 
-Foram tratados: sessão ausente, serviço de localização desligado, permissão recusada, consulta em andamento, lista vazia e falha da API. As coordenadas não são gravadas no armazenamento do navegador pelo frontend. A área “Eventos próximos” dentro de uma programação continua usando a coordenada do próprio evento, conforme seu objetivo distinto.
+Foram tratados: sessão ausente, serviço de localização desligado, permissão recusada, consulta em andamento, lista vazia e falha da API. As coordenadas não são gravadas no armazenamento do navegador pelo frontend. A área “Locais próximos” dentro de uma programação usa a coordenada resolvida do próprio evento, conforme seu objetivo distinto.
 
 Validações: ESLint e TypeScript aprovados. Nenhum arquivo do backend, banco, endpoint ou PDF foi alterado. Na Web em produção, o navegador exige contexto seguro HTTPS para liberar geolocalização; `localhost` continua apropriado para desenvolvimento.
 
@@ -761,3 +869,93 @@ O Painel passou a usar o JWT da sessão para carregar `GetAllHostsbyUserId`, `Us
 Em Explorar, visitantes continuam usando favoritos locais. Com JWT, programações favoritas são sincronizadas por `Favorite/GetAllByUserId`, `Favorite/{id}/Create` e `Favorite/{id}/Delete`; favoritos de estabelecimentos permanecem locais porque o backend não oferece esse contrato. As categorias completas alimentam a nova edição de até três preferências por `GetUserCategoriesPreferences`, `AddCategoryToUser` e `EditCategoryToUser`, enquanto “Qual é a sua vibe?” continua limitada visualmente a seis categorias.
 
 Nenhum controller, DTO, service, banco, migration, CORS ou `Program.cs` foi alterado nesta integração. ESLint e TypeScript foram aprovados; PDFs não foram regenerados.
+
+### Destaques da semana com navegação horizontal — 24/11/2026
+
+A listagem de programações em destaque de `/explorar` passou de coluna vertical para `ScrollView` horizontal. Os cards possuem largura mobile fixa, deixam parte do próximo item visível e usam desaceleração com encaixe por card para indicar e facilitar drag/toque lateral. Favorito, abertura de detalhes, filtros e dados vindos de `Programming/Filter` foram preservados. Mudança somente no frontend; backend, banco e PDFs não foram alterados.
+
+### Mais próximos de você em Explorar — 24/11/2026
+
+Entre Favoritos e as categorias de `/explorar`, foi criada uma faixa horizontal alimentada por `GET /api/Nearby/GetNearMe`. Quando a permissão já existe, a tela reutiliza a localização sem novo aviso; caso contrário, o visitante decide pelo botão “Usar minha localização”. Latitude/longitude não são persistidas pelo frontend.
+
+Os resultados misturam programações e estabelecimentos cadastrados, conservam a ordem de `distanceMeters` fornecida pela API e mostram cinco cards inicialmente. “Mostrar mais” revela cinco itens já recebidos ou busca a página seguinte por `Skip`, repetindo o incremento até o fim dos resultados em 20 km. Os cards mantêm scroll lateral; programações abrem seus detalhes e estabelecimentos direcionam para a aba Comércio. Estados de permissão, carregamento, vazio e erro foram tratados. Nenhuma mudança de backend, banco ou PDF.
+
+### Bullets de categorias no mapa — 24/11/2026
+
+Logo após o título “Mais próximos primeiro”, `/perto_de_voce` consulta `Category/GetallCategories` e monta bullets para todas as categorias ativas. “Todas” limpa a seleção; os demais bullets aceitam seleção múltipla. Cada mudança repete a consulta espacial com `CategoriesId` repetido e atualiza mapa, pins, card selecionado, paginação e lista dos cinco mais próximos.
+
+O backend recebeu somente o campo de filtro em DTO/model/mapping/validação e a condição no repository. Sem categoria, hosts e programações continuam como antes; com categoria, apenas programações que atendam a qualquer seleção são retornadas. Build isolado do backend, ESLint e TypeScript aprovados. Testes HTTP reais confirmaram seleção simples, combinação e rejeição de ID inválido. O protótipo externo configurado não foi localizado nesta máquina; PDFs não foram regenerados.
+
+## Página de favoritos do usuário — 24/11/2026
+
+A rota Expo `/favoritos` reúne programações e estabelecimentos marcados pelo coração em uma única lista vertical. Cada card abre o fluxo correspondente e o coração preenchido permite remover o item; a aba Favoritos permanece destacada na navegação inferior. Visitantes leem os identificadores salvos em `perambulando.exploreFavorites`. Usuários autenticados também consultam `GET /api/Favorite/GetAllByUserId` e sincronizam favoritos locais de programação por `POST /api/Favorite/{programmingId}/Create`; a remoção autenticada de programação usa `PATCH /api/Favorite/{programmingId}/Delete`. Os detalhes de programação vêm de `GET /api/Programming/Details/{programmingId}` e os estabelecimentos locais são resolvidos pela listagem paginada de `GET /api/Host/HostFilter`.
+
+O backend ainda não oferece persistência de favoritos de host vinculada à conta; por isso estabelecimentos permanecem no armazenamento local, inclusive durante uma sessão autenticada. A interface não apresenta essa limitação como sincronização entre dispositivos.
+
+Implementação exclusiva do frontend. ESLint, TypeScript e a consulta HTTP pública de hosts foram aprovados; a navegação para `/favoritos` foi conectada em Explorar, Perto de você, Comércio e detalhes da programação. A integração autenticada em navegador com JWT real permanece pendente; nenhum contrato, banco, protótipo externo ou PDF foi alterado.
+
+Correção na mesma data: os detalhes públicos de programação não incluem `isActive`; a rota já responde somente quando o item está disponível. A página deixou de exigir essa propriedade ausente antes de montar os cards, evitando descartar todas as programações favoritas enquanto os estabelecimentos apareciam normalmente. A resposta real de `Programming/Details` foi conferida sem alterar o contrato.
+
+## Retorno dos detalhes ao ponto selecionado no mapa — 24/11/2026
+
+Em `/perto_de_voce`, o card flutuante de uma programação passou a abrir seus detalhes tanto pelo card inteiro quanto pelo botão “Ver programação”. A navegação envia `origin=nearby-map` com `router.push`, mantendo a instância do mapa na pilha; assim, o botão voltar dos detalhes recupera o mesmo marcador e card selecionados, raio, categorias e posição de rolagem. Se a página de detalhes for aberta sem histórico de navegação, o fallback usa `/perto_de_voce` quando a origem informada for o mapa e `/explorar` nos demais casos.
+
+Mudança exclusiva do frontend, sem novo endpoint ou alteração de contrato. ESLint e TypeScript foram aprovados; backend, banco, protótipo externo e PDFs foram preservados.
+
+## Execução local — 25/11/2026
+
+Por solicitação do usuário, comandos para somente banco no Docker e API/frontend em dois terminais foram salvos em [rodar-local.md](rodar-local.md). Guia usa o banco existente na porta 5434 e mantém a precaução do Compose atual contra migrations automáticas. Conferência estática e inspeção dos containers realizadas; execução integrada pendente. Nenhum serviço iniciado, configuração do backend ou dado do banco alterado. PDFs preservados.
+## Marcadores de estabelecimentos em azul — 25/11/2026
+
+Implementação: mapa Web em `frontend/src/app/perto_de_voce.tsx` mantém o tipo Host/Programming no payload dos marcadores. Hosts recebem classe host-marker e pin azul (corpo, contorno, raios e base); programações mantêm o pin laranja. Foto e comportamento de seleção/centralização preservados. A localização do usuário continua como círculo azul, distinto do pin de estabelecimento.
+
+Validação: revisão do seletor condicionado a Host realizada; lint e TypeScript aprovados nesta entrega. Conferência visual no navegador pendente. Sem alteração de backend, banco, contratos ou PDFs. O bloqueio de tiles OpenStreetMap mostrado na captura é independente da cor dos marcadores e não foi alterado neste pedido.
+## Formulário de funcionamento do host — 25/11/2026
+
+A tela de cadastro/edição agora inclui semana de funcionamento para gastronomia/comércio, com dias abertos/fechados, intervalos, repetição de segunda para terça–sexta e fechamento no dia seguinte. Criação envia OpeningWeek no HostDTO existente; edição usa GET/PUT OpeningHours com JWT. Oferece salvar somente horários e recuperação de falha parcial sem reenviar dados empresariais. Validação de sete dias e sobreposição semanal, lint, TypeScript, sete testes, build web e cenários no Edge com API simulada aprovados. Nenhum arquivo do backend, banco ou pacote do projeto alterado. Detalhes em [formulário de funcionamento](validacoes/formulario-funcionamento-2026-11-25.md). Teste com conta real pendente; PDFs preservados.
+## Comércio no fluxo de gestão — 25/11/2026
+
+Corrigidas entradas de Comércio em Criar evento, Painel e Meus eventos para `/comercio?gestao=1`, com navbar do host, listagem autorizada dos próprios estabelecimentos e ações de edição/horários e gestão de eventos. Cadastro/edição iniciados ali retornam à mesma gestão. O catálogo público `/comercio` mantém o fluxo de descoberta. Sem fallback público em erros de sessão. Lint, TypeScript, exportação Web e navegação no Edge com API simulada validados; teste real pendente. Detalhes em [fluxo de Comércio do host](validacoes/fluxo-comercio-host-2026-11-25.md). Backend, banco e PDFs preservados.
+## Fundo do mapa sem bloqueio OSM — 25/11/2026
+
+Corrigido o fundo Access blocked/403 do mapa Perto de você: a camada raster foi substituída por OpenFreeMap vetorial com MapLibre integrado ao Leaflet. Preservados isolamento do iframe, pins, cores, fotos e seleção; créditos visíveis e mensagem de falha com nova tentativa. Nenhuma chave de backend exposta. Lint, TypeScript, build web e renderização/recuperação no Edge verificados com API/localização simuladas e mapa real da área visível. Backend e banco preservados. Detalhes e limites em [correção do mapa](validacoes/mapa-403-2026-11-25.md). PDFs preservados.
+
+## Detalhes clicáveis dos estabelecimentos — 25/11/2026
+
+Nova rota `/estabelecimento?hostId={id}` conectada aos cards do mapa, Explorar, Favoritos, Comércio e organizador de programação. Exibe descrição integral, endereço/contato, dias e intervalos de funcionamento e duas faixas horizontais independentes com descrições dos eventos próximos e anteriores. Reutiliza `GET /api/Host/Details/{id}` e o retorno de programações ativas. Preserva retorno ao pin selecionado e contexto de gestão do host. Na revisão autorizada de 25/11/2026, a consulta passou a ser pública: visitante acessa sem token e sessão existente envia JWT opcional. Banco e contratos de dados preservados; gestão continua protegida.
+
+ESLint, TypeScript, dez testes Node, exportação Web e fluxos no Edge com API simulada aprovados, incluindo horários, faixas, abertura/retorno de evento e mapa. Após a liberação pública, lint/TypeScript e fluxos no Edge foram repetidos, incluindo visitante em 320 px. Build backend e sete verificações HTTP isoladas confirmaram acesso público e manutenção das proteções de gestão. Teste integrado com banco real e atualização do protótipo externo (não localizado) pendentes; reinicie a API para carregar a mudança. PDFs preservados. Contratos, implementação e limites em [detalhes dos estabelecimentos](validacoes/estabelecimento-detalhes-2026-11-25.md).
+
+## Entrada pública em `/home` — 27/11/2026
+
+A rota Expo `/home` é uma landing independente de dados da API. Ela encaminha para `/login`, `/cadastro`, `/explorar` e `/meus_eventos`; portanto, visitante pode explorar sem JWT e o fluxo de host continua responsável por tratar a ausência de sessão. Login retorna à home pelo botão voltar e redireciona autenticação bem-sucedida para Explorar. Cadastro também retorna à home. `/` permanece dedicado ao formulário de programação, mantendo compatibilidade com a navbar e os atalhos do painel do host.
+
+Implementação restrita ao frontend. Backend, contratos, banco, migrations e PDFs foram preservados. ESLint, TypeScript e `git diff --check` aprovados; conferência visual permanece pendente.
+
+Os atalhos Participante e Host leem a sessão pelo helper `getToken`, que também descarta JWT expirado. Com sessão, encaminham respectivamente a `/explorar` e `/meus_eventos`; sem sessão, encaminham a `/cadastro` e `/cadastro_host`. Não há login separado por perfil no frontend ou no contrato atual, por isso o botão principal mantém `/login` como entrada compartilhada.
+
+O parâmetro `origem` de `/cadastro_host` passou a controlar um fluxo fechado de retorno: `home` → `/home`, `cadastro` → `/cadastro`, `criar_evento` → `/`, `painel` → `/painel`, `meus_eventos` → `/meus_eventos`, `perfil` → `/perfil` e `comercio` → `/comercio?gestao=1`. Sem origem, o fallback é `/home` sem sessão e `/meus_eventos` em manutenção autenticada. Os pontos que abrem cadastro, novo host ou edição de host agora enviam a origem correspondente. Nenhum contrato de API foi modificado.
+
+Em `/explorar`, o componente completo de categorias “Qual é a sua vibe?” e seu bloco reativo de resultados foram reposicionados antes da faixa “Estabelecimentos no Recife”. A mudança não altera `Category/GetallCategories`, o limite visual de seis itens, `selectedCategoryId` nem o filtro que alimenta “Destaques da semana” ou a categoria selecionada.
+
+## Painel enriquecido a partir de `PaginaProHost` — 27/11/2026
+
+O `DashboardScreen` incorporou da branch remota os componentes de divulgação, catálogo de planos, detalhes em modal e aviso de checkout. A implementação foi adaptada à arquitetura atual: dados de hosts, perfil, assinatura, resumo, série diária e ranking continuam vindos dos endpoints existentes, e a demonstração só aparece no fluxo explicitamente identificado quando estatísticas reais não estão disponíveis.
+
+Os planos Essencial, Impulso e Destaque são metadados de apresentação do frontend. Essencial contém somente página do estabelecimento e publicação; métricas aparecem nos dois planos pagos. O contrato `Subscription` atual não possui `planId`, preço ou checkout. Por isso selecionar um plano abre detalhes, mas eventual ativação chama apenas `POST /api/Subscription/Activate`, deixando claro que se trata do acesso PRO simulado configurado no backend. Consulta e cancelamento continuam usando `GET MySubscription` e `PATCH Cancel`. Nenhum arquivo de backend, schema ou dado foi alterado.
+
+## Sistema compartilhado de navegação e largura — 27/11/2026
+
+`components/AppBottomNav.tsx` concentra duas variantes. Host possui quatro destinos (`/painel`, `/meus_eventos`, `/` e `/comercio?gestao=1`) e não oferece Explorar. Participante possui Explorar, Roteiro, Perto de você, Favoritos e um último destino configurável entre Perfil e Comércio. Altura total, área de toque, ícones, rótulos, destaque e botão de criação são únicos para todas as telas consumidoras.
+
+Em 27/11/2026, os ícones passaram a usar Ionicons com variantes de contorno e preenchida conforme o estado selecionado. O destino Criar evento usa `add-circle-outline`/`add-circle` com 21 px, dentro da mesma estrutura de item dos demais destinos; não existe mais botão central elevado ou dimensão exclusiva. A dependência `@expo/vector-icons` fica restrita à apresentação e não altera navegação ou integração HTTP.
+
+Na variante do participante, os pares são `compass-outline`/`compass`, `map-outline`/`map`, `navigate-circle-outline`/`navigate-circle`, `heart-outline`/`heart` e `person-circle-outline`/`person-circle`. A opção contextual Comércio reutiliza `storefront-outline`/`storefront`. Assim, todas as telas consumidoras recebem os mesmos símbolos e estados sem duplicar estilos.
+
+`/perfil` passou a consumir diretamente `AppBottomNav` com `active="profile"`, em vez de encerrar o fluxo sem navegação inferior. A barra permanece fora do `ScrollView`, portanto fica estável enquanto os dados cadastrais são percorridos.
+
+## Inicial compartilhada do usuário — 27/11/2026
+
+`useUserInitial.ts` concentra a identificação exibida nos avatares dos cabeçalhos. O hook obtém o token por `lib/session`, consulta o contrato existente `GET /api/User/Profile`, extrai a primeira letra de `name` com normalização para maiúscula e compartilha resultado e requisição pendente por token. Isso remove letras fixas como `A`, `H` e `U` das páginas autenticadas e evita consultas duplicadas durante a mesma sessão. O fallback `U` representa somente ausência de sessão ou impossibilidade de carregar o perfil; nenhum endpoint ou DTO foi alterado.
+
+`theme/responsive.ts` define o breakpoint de 600 px, margem desktop total de 48 px e largura máxima de 760 px. Cada tela calcula a largura a partir de `useWindowDimensions`, mantendo 100% da largura útil no celular e uma coluna central maior no desktop sem distorcer formulários, cards ou navegação. O conteúdo interno da navbar permanece limitado a 620 px. Mudança exclusiva do frontend, sem alteração de endpoints.

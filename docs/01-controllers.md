@@ -30,7 +30,7 @@ Conferido em 19/10/2026 a partir dos controllers, DTOs e serviços salvos do pro
 | User | DELETE | `/api/User` | Autenticado |
 | Host | POST | `/api/Host/Create` | Autenticado |
 | Host | GET | `/api/Host/GetAllHostsbyUserId` | ADMIN ou HOST |
-| Host | GET | `/api/Host/Details/{hostId}` | Autenticado |
+| Host | GET | `/api/Host/Details/{hostId}` | Público; JWT opcional |
 | Host | PUT | `/api/Host/{hostId}/Edit` | ADMIN ou HOST e dono |
 | Host | PATCH | `/api/Host/{hostId}/Delete` | ADMIN ou HOST e dono |
 | Programming | POST | `/api/Programming/{HostId}/Create` | ADMIN ou HOST e dono do host |
@@ -179,7 +179,7 @@ Retorno: `200` com lista de HostResponseDTO, inclusive `[]`. Contém os campos p
 
 ### GET /api/Host/Details/{hostId} — Consultar perfil da empresa
 
-Exige JWT e `hostId` positivo. Sem corpo. Qualquer usuário autenticado pode consultar um host ativo; esta consulta não exige ser o dono.
+Público desde 25/11/2026; exige apenas `hostId` positivo. Sem corpo. Visitantes e usuários autenticados podem consultar um host ativo; JWT é opcional e esta consulta não concede propriedade ou permissão de edição.
 
 Retornos: `200` com `HostDetailsDTO`; `400` para ID não positivo; `404` para host inexistente/inativo.
 
@@ -1217,7 +1217,7 @@ Verificação desta etapa: build sem erros (dez avisos anteriores); 33 verifica�
 
 POST /api/Host/Create e PUT /api/Host/{hostId}/Edit recebem minPrice/maxPrice no HostDTO. Representam gasto estimado por pessoa no estabelecimento, não preço de ingresso da programação. Gastronomy (1) e Business (2) exigem ambos; Productor (0) deve omitir/enviar null. Valores não negativos, até 9999999999,99, com no máximo duas casas decimais e mínimo <= máximo; zero e limites iguais são aceitos. Erros retornam 400 pelos tratamentos de ArgumentException/DataAnnotations existentes. Rotas e autenticação preservadas.
 
-GET /api/Host/Details/{hostId} agora devolve minPrice, maxPrice e openingWeek (hostId e days) junto com as informações/programações do perfil. Days é ordenado e inclui períodos; lista vazia significa agenda não configurada. A autorização do perfil permanece a já existente: exige autenticação. A consulta não passa pela verificação de dono da edição de horários. Não foram criadas novas actions.
+GET /api/Host/Details/{hostId} agora devolve minPrice, maxPrice e openingWeek (hostId e days) junto com as informações/programações do perfil. Days é ordenado e inclui períodos; lista vazia significa agenda não configurada. Atualização em 25/11/2026: consulta pública com JWT opcional. A consulta não passa pela verificação de dono da edição de horários. Não foram criadas novas actions.
 
 HostResponseDTO também devolve os preços (listagem, filtro e edição). Resposta de criação continua 201 com result/auth, sem expansão de HostCreatedDTO; valores/grade podem ser consultados no perfil. Hosts legados sem valores retornam null, não zero. Exemplos .http e protótipo atualizados: campos monetários para comércio/gastronomia, grade e gasto por pessoa no perfil, limpeza de valores nulos ao trocar de host.
 
@@ -1404,7 +1404,7 @@ Validação: build com zero erros e 19 avisos; 107 testes do protótipo com API 
 14/11/2026 — Create/Edit de Roadmap também retornam 400 quando Order não acompanha os horários ou há posições repetidas. Mensagem: A ordem das paradas deve acompanhar os horários, sem posições repetidas.
 
 ## Galeria HostsPhotos — 15/11/2026
-Implementado fluxo HostController → HostAppService → HostsPhotosService → HostsPhotosRepository, com interfaces, HostsPhotosMapping e DI. Rotas preservadas: GET /api/Host/{hostId}/GetAllHostsPhotos (autenticado, 200 lista ou []), POST /api/Host/CreateHostPhoto (ADMIN/HOST, 201 com Location da coleção), DELETE /api/Host/DeleteHostPhoto/{photoId} (ADMIN/HOST, 204). Erros: 400 dados/tipo inválidos, 401 sem JWT, 403 sem permissão, 404 host/foto ausente ou inativo. Gestão exige usuário ativo confirmado por GetProfileAsync e dono ou ADMIN confirmado no Identity. Host deve estar ativo e ser Gastronomy/Business. GetAll retorna somente fotos ativas, por CreateAt/Id. Exclusão lógica; não remove arquivo externo.
+Implementado fluxo HostController → HostAppService → HostsPhotosService → HostsPhotosRepository, com interfaces, HostsPhotosMapping e DI. Rotas preservadas: GET /api/Host/{hostId}/GetAllHostsPhotos (público, 200 com lista de fotos ativas ou []), POST /api/Host/CreateHostPhoto (201 com Location da coleção) e DELETE /api/Host/DeleteHostPhoto/{photoId} (204 sem corpo). Gravações exigem JWT com papel HOST ou ADMIN e verificação de propriedade do estabelecimento ativo por HostVerification. A inclusão é restrita a Gastronomy/Business. Para remover, a API responde 403 quando a propriedade não é confirmada e 404 quando a foto não existe ou está inativa. GetAll ordena as fotos ativas por CreateAt/Id. Contrato e autorização reconferidos em 28/11/2026. Exclusão lógica; não remove arquivo externo.
 Entrada HostPhotoCreateDTO: HostId positivo e PhotoUrl obrigatória HTTP/HTTPS, máximo 2048 caracteres. Resposta HostPhotoResponse: Id, HostId, PhotoUrl. Create define IsActive=true e CreateAt=UTC no service. Nenhum upload/armazenamento binário nem download remoto implementado; URLs podem apontar para arquivos previamente hospedados. Sem limite de quantidade/duplicidade definido nesta etapa.
 HostsPhotosConfiguration adiciona PK, URL obrigatória, índice HostId/IsActive e FK para Hosts (cascade na exclusão física). Necessária migration antes de usar a galeria; não gerada/aplicada nesta etapa. Compilação aprovada com zero erros e 21 avisos. Testes HTTP com banco real não executados. PDFs preservados.
 
@@ -1447,3 +1447,7 @@ O retorno de cada item próximo agora inclui também `description` e `address`, 
 ## Raio deslizante em GetNearMe — 24/11/2026
 
 `GET /api/Nearby/GetNearMe` passou a aceitar opcionalmente `MaxDistanceKm`, entre 1 e 20. Quando informado, o servidor pesquisa do ponto de origem até o raio exato solicitado, sempre com limite inferior zero. Quando ausente, `DistanceRange` continua funcionando como antes, preservando consumidores existentes. Latitude, longitude, `Skip`, ordenação e paginação foram mantidos.
+
+## Categorias combináveis em GetNearMe — 24/11/2026
+
+`GET /api/Nearby/GetNearMe` passou a aceitar a query opcional e repetível `CategoriesId`, por exemplo `CategoriesId=1&CategoriesId=2`. Sem o parâmetro, a resposta mista de programações e estabelecimentos permanece inalterada. Com uma ou mais categorias, a consulta retorna somente programações vinculadas a pelo menos uma categoria selecionada, mantendo raio, ordenação espacial e paginação. IDs menores ou iguais a zero e listas acima de cem itens retornam 400.

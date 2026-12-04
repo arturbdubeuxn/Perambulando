@@ -1,5 +1,9 @@
 # Banco de dados
 
+## Agenda e endereços do lote fictício — 27/11/2026
+
+Aplicada a [carga de agenda e referências geográficas](validacoes/agenda-enderecos-2026-11-27.md) nos 75 hosts técnicos de demonstração, com backup e transação. Adicionados 305 eventos, preservando os 50 anteriores: total de 355 no lote, com mínimo de dois passados e dois futuros por host e cinco em andamento no instante da carga. Os 75 endereços agora usam rua/número e ponto reais do OSM, com bairros conferidos por geometria municipal; CEP ausente na fonte permanece vazio. Todos os eventos usam o AddressId do host, foto, categoria e descrição fictícia. Preservados os três hosts externos ao lote e os 357 dias/496 períodos existentes. Não houve alteração de schema, migration ou backend. Reexecução sem duplicatas e verificações PostGIS aprovadas; integração com API de aplicação ativa pendente. PDFs preservados.
+
 > Atualização de 21/10/2026: a refatoração de Address está preparada no código e aguarda revisão **antes da migration**. O banco ainda tem o schema anterior. Consulte a [revisão dos contratos e da transferência de dados](validacoes/refatoracao-address-revisao-2026-10-21.md); as descrições antigas de endereço neste arquivo representam a versão anterior.
 
 
@@ -707,7 +711,7 @@ O Update-Database enviado pelo usuário falhou com 42P01 no primeiro comando ALT
 Restaurado [DbContext(typeof(Projetos___4.Data.Context.Context))] em ContextModelSnapshot, cuja ausência provocava o aviso Model snapshot was not found. Nenhuma migration foi aplicada e não houve alteração de dados. Correção destinada ao banco reportado sem as tabelas de roteiros; não é uma migration de conversão de ambientes que já tenham a modelagem anterior aplicada. Não apagar o histórico EF nem criar manualmente as tabelas. PDFs preservados.
 
 ## Galeria HostsPhotos — 15/11/2026
-Implementado fluxo HostController → HostAppService → HostsPhotosService → HostsPhotosRepository, com interfaces, HostsPhotosMapping e DI. Rotas preservadas: GET /api/Host/{hostId}/GetAllHostsPhotos (autenticado, 200 lista ou []), POST /api/Host/CreateHostPhoto (ADMIN/HOST, 201 com Location da coleção), DELETE /api/Host/DeleteHostPhoto/{photoId} (ADMIN/HOST, 204). Erros: 400 dados/tipo inválidos, 401 sem JWT, 403 sem permissão, 404 host/foto ausente ou inativo. Gestão exige usuário ativo confirmado por GetProfileAsync e dono ou ADMIN confirmado no Identity. Host deve estar ativo e ser Gastronomy/Business. GetAll retorna somente fotos ativas, por CreateAt/Id. Exclusão lógica; não remove arquivo externo.
+Implementado fluxo HostController → HostAppService → HostsPhotosService → HostsPhotosRepository, com interfaces, HostsPhotosMapping e DI. Rotas preservadas: GET /api/Host/{hostId}/GetAllHostsPhotos (público, 200 com lista de fotos ativas ou []), POST /api/Host/CreateHostPhoto (201 com Location da coleção) e DELETE /api/Host/DeleteHostPhoto/{photoId} (204 sem corpo). Gravações exigem JWT com papel HOST ou ADMIN e verificação de propriedade do estabelecimento ativo por HostVerification. A inclusão é restrita a Gastronomy/Business. Para remover, a API responde 403 quando a propriedade não é confirmada e 404 quando a foto não existe ou está inativa. GetAll ordena as fotos ativas por CreateAt/Id. Contrato e autorização reconferidos em 28/11/2026. Exclusão lógica; não remove arquivo externo.
 Entrada HostPhotoCreateDTO: HostId positivo e PhotoUrl obrigatória HTTP/HTTPS, máximo 2048 caracteres. Resposta HostPhotoResponse: Id, HostId, PhotoUrl. Create define IsActive=true e CreateAt=UTC no service. Nenhum upload/armazenamento binário nem download remoto implementado; URLs podem apontar para arquivos previamente hospedados. Sem limite de quantidade/duplicidade definido nesta etapa.
 HostsPhotosConfiguration adiciona PK, URL obrigatória, índice HostId/IsActive e FK para Hosts (cascade na exclusão física). Necessária migration antes de usar a galeria; não gerada/aplicada nesta etapa. Compilação aprovada com zero erros e 21 avisos. Testes HTTP com banco real não executados. PDFs preservados.
 
@@ -735,3 +739,23 @@ A primeira transmissão do SQL pelo pipe do Windows PowerShell substituiu caract
 A projeção de hosts em `NearbyRepository.GetNearbyAsync` passou a usar `NOT EXISTS` contra `Programmings` ativas e futuras no mesmo `AddressId`. Não houve alteração de tabela, coluna, índice ou migration. Programções continuam projetadas separadamente e o `Concat` permanece ordenado por distância, tipo e ID.
 
 Validação somente leitura em uma instância isolada, usando raio de 1 km a partir do Marco Zero, retornou 24 itens: 19 programações e 5 estabelecimentos sem programação ativa/futura no mesmo endereço. O SQL gerado pelo EF continha o `NOT EXISTS` esperado. Nenhum registro foi alterado.
+
+## Filtro espacial por categorias existentes — 24/11/2026
+
+O filtro opcional de `GetNearMe` reutiliza `ProgrammingXCategories` e `Categories` por `EXISTS`, exigindo categoria ativa e vínculo com qualquer ID selecionado. Nenhuma tabela, coluna, índice, migration ou registro foi criado/alterado. Em teste somente leitura no banco local, a consulta sem categoria retornou dez itens mistos; categoria 1 retornou duas programações; categorias 1 ou 2 retornaram cinco programações; ID -1 foi rejeitado com HTTP 400.
+
+## Carga fictícia Rosarinho — 25/11/2026
+
+Adicionados 75 estabelecimentos e 50 eventos fictícios no banco existente, preservando os dois hosts anteriores (total 77 hosts/50 eventos). Endereços e coordenadas aproximados para testes, com identificação explícita de demonstração. Sem migrations ou alteração de código da API. Contagens, vínculos, datas e reexecução sem duplicatas validados; frontend/API pendentes. Detalhes e script em [relatório da carga](validacoes/seed-rosarinho-2026-11-25.md). PDFs preservados.
+### Imagens da carga fictícia — 25/11/2026
+
+Adicionadas fotos ilustrativas externas aos 75 estabelecimentos e 50 eventos do lote Rosarinho, preservando os registros anteriores. URLs públicas verificadas e contagens 75/50 confirmadas em transação. Sem alteração de API, frontend, schema ou PDFs. Detalhes no [relatório da carga](validacoes/seed-rosarinho-2026-11-25.md); revisão visual pendente.
+## Auditoria de migrations pendentes — 25/11/2026
+
+Branch PaginaGestaoHost comparada ao schema real: 21 migrations aplicadas, oito pendentes. Hosts.MinPrice/MaxPrice ausentes causam HTTP 500 nos detalhes. Atualização também cria assinaturas, interações, horários, roteiros e galerias. Auditoria READ ONLY encontrou 75 CNPJs fictícios incompatíveis com a restrição nova e nenhum CNPJ duplicado normalizado; não apagar registros. Users.isPro será removido pela migration; nenhum valor true encontrado. Nenhuma atualização aplicada. Relatório, efeitos e sequência recomendada: [auditoria do schema](validacoes/auditoria-schema-2026-11-25.md). Backup, revisão SQL e aplicação autorizada pendentes; PDFs preservados.
+## Modelo atual aplicado — 25/11/2026
+
+Após autorização, banco atualizado de 21 para 29 migrations em transação, com backup prévio. Corrigidos somente os 75 CNPJs fictícios para formato normalizado com verificadores; CNPJs dos hosts anteriores preservados. Mantidos 77 hosts/50 eventos, usuários, fotos e vínculos. Criadas as sete tabelas pendentes, preços anuláveis dos hosts e restrições previstas nas migrations; removido Users.isPro conforme a migration (nenhum true existente). Nenhum código ou migration alterado. API reiniciada e detalhes dos 50 eventos validados com HTTP 200/CORS; snapshot EF sem diferenças pendentes. SQL, backup, testes e limites em [atualização executada](validacoes/atualizacao-modelo-2026-11-25.md). Revisão visual e fluxos autenticados pendentes; PDFs preservados.
+## Funcionamento dos estabelecimentos fictícios — 25/11/2026
+
+Preenchidos dias e horários nas tabelas existentes para 50 hosts elegíveis (25 gastronomia/25 comércio), seguindo OpeningHoursService e OpeningHoursValidations. Os 25 produtores e dois hosts anteriores foram preservados. Gravados 350 dias/490 períodos, com intervalos, folgas e fechamento no dia seguinte. Validador real aprovou as 50 semanas; filtros HTTP e reexecução sem duplicatas conferidos. Sem alteração da pasta backend, schema, contratos ou PDFs. Detalhes, perfis e backup em [horários do lote](validacoes/horarios-rosarinho-2026-11-25.md). Revisão visual pendente.

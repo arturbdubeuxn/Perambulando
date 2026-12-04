@@ -97,7 +97,7 @@ Retornado dentro de `result` após cadastro, com id, addressId e name. O envelop
 
 ## 9. HostDetailsDTO
 
-Saída de GET /api/Host/Details/{hostId}, que exige login.
+Saída de GET /api/Host/Details/{hostId}, público desde 25/11/2026, com JWT opcional. A liberação não modifica o formato do DTO nem permite editar o estabelecimento.
 
 | Campo | Tipo C# |
 |---|---|
@@ -111,7 +111,7 @@ Saída de GET /api/Host/Details/{hostId}, que exige login.
 
 Programmings inicia como lista vazia. O app service preenche programações ativas do host, incluindo número/complemento de cada evento, mas não carrega Categories nesse mapeamento. O DTO interno possui Id como campo público, não como propriedade; ele não é serializado pela configuração JSON padrão atual, portanto a lista continua sem identificador JSON utilizável diretamente.
 
-O DTO não contém UserId, canEdit ou canDelete. Autenticação para consulta não significa propriedade para mutação.
+O DTO não contém UserId, canEdit ou canDelete. A consulta pública não significa propriedade para mutação; as ações de gestão continuam protegidas.
 
 ## 10. ProgrammingDTO — criação e edição (26/10/2026)
 
@@ -1392,7 +1392,7 @@ Atualização HTTP de 14/11/2026: Create/Edit usam RoadmapCreateDTO e retornam R
 14/11/2026 — Roadmap: Order deve acompanhar a ordem cronológica de StartDate, sem posições repetidas. Não há correção automática. Create/Edit retornam 400 quando incompatível; campos do DTO permanecem iguais.
 
 ## Galeria HostsPhotos — 15/11/2026
-Implementado fluxo HostController → HostAppService → HostsPhotosService → HostsPhotosRepository, com interfaces, HostsPhotosMapping e DI. Rotas preservadas: GET /api/Host/{hostId}/GetAllHostsPhotos (autenticado, 200 lista ou []), POST /api/Host/CreateHostPhoto (ADMIN/HOST, 201 com Location da coleção), DELETE /api/Host/DeleteHostPhoto/{photoId} (ADMIN/HOST, 204). Erros: 400 dados/tipo inválidos, 401 sem JWT, 403 sem permissão, 404 host/foto ausente ou inativo. Gestão exige usuário ativo confirmado por GetProfileAsync e dono ou ADMIN confirmado no Identity. Host deve estar ativo e ser Gastronomy/Business. GetAll retorna somente fotos ativas, por CreateAt/Id. Exclusão lógica; não remove arquivo externo.
+Implementado fluxo HostController → HostAppService → HostsPhotosService → HostsPhotosRepository, com interfaces, HostsPhotosMapping e DI. Rotas preservadas: GET /api/Host/{hostId}/GetAllHostsPhotos (público, 200 com lista de fotos ativas ou []), POST /api/Host/CreateHostPhoto (201 com Location da coleção) e DELETE /api/Host/DeleteHostPhoto/{photoId} (204 sem corpo). Gravações exigem JWT com papel HOST ou ADMIN e verificação de propriedade do estabelecimento ativo por HostVerification. A inclusão é restrita a Gastronomy/Business. Para remover, a API responde 403 quando a propriedade não é confirmada e 404 quando a foto não existe ou está inativa. GetAll ordena as fotos ativas por CreateAt/Id. Contrato e autorização reconferidos em 28/11/2026. Exclusão lógica; não remove arquivo externo.
 Entrada HostPhotoCreateDTO: HostId positivo e PhotoUrl obrigatória HTTP/HTTPS, máximo 2048 caracteres. Resposta HostPhotoResponse: Id, HostId, PhotoUrl. Create define IsActive=true e CreateAt=UTC no service. Nenhum upload/armazenamento binário nem download remoto implementado; URLs podem apontar para arquivos previamente hospedados. Sem limite de quantidade/duplicidade definido nesta etapa.
 HostsPhotosConfiguration adiciona PK, URL obrigatória, índice HostId/IsActive e FK para Hosts (cascade na exclusão física). Necessária migration antes de usar a galeria; não gerada/aplicada nesta etapa. Compilação aprovada com zero erros e 21 avisos. Testes HTTP com banco real não executados. PDFs preservados.
 
@@ -1426,3 +1426,7 @@ O compositor de paradas aparece dentro do formulário de criação do roteiro qu
 ## Distância máxima no filtro do usuário — 24/11/2026
 
 `NearbyUserFilterDTO` acrescentou `MaxDistanceKm` (`double?`) com validação de 1 a 20. O campo é opcional para manter compatibilidade com `DistanceRange`; quando presente, tem precedência sobre a faixa enumerada. Nenhum DTO de destino, entidade persistida ou schema foi alterado.
+
+## Categorias no filtro de proximidade — 24/11/2026
+
+`NearbyUserFilterDTO` acrescentou `CategoriesId` (`List<int>?`) com limite de cem entradas. O mapping remove IDs repetidos e o domínio rejeita valores menores ou iguais a zero. `NearbyFilter` espelha a lista apenas em memória (`NotMapped`); DTOs de resposta, entidades persistidas e schema continuam iguais.

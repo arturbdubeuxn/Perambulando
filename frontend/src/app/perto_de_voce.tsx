@@ -1,9 +1,10 @@
-import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
-import { useFonts } from 'expo-font';
+import RoadmapButton from '../RoadmapButton';
 import * as Location from 'expo-location';
 import { router, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { createElement, type ComponentRef, type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createElement, type ComponentRef, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import NearbyMap from '../NearbyMap';
+import { loadNearbyPinDetails, resolveNearbyPins, type EnrichedPin, type NearbyPin } from '../nearbyPins';
 import {
   ActivityIndicator,
   Image,
@@ -15,6 +16,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+
+import AppBottomNav from '../components/AppBottomNav';
+import AppHeader from '../components/AppHeader';
+import { responsiveShellWidth } from '../theme/responsive';
+import { useUserInitial } from '../useUserInitial';
 
 const colors = {
   background: '#F8F5EE',
@@ -33,19 +39,9 @@ const accessTokenStorageKey = 'perambulando.accessToken';
 
 type StorageLike = { getItem: (key: string) => string | null };
 type Coordinates = { latitude: number; longitude: number };
-type NearbyItem = {
-  id: number;
-  type: 'Host' | 'Programming';
-  name: string;
-  description: string;
-  address: string;
-  imageUrl?: string;
-  distanceMeters: number;
-  latitude: number;
-  longitude: number;
-};
+type NearbyItem = NearbyPin;
 type NearbyResponse = { items: NearbyItem[]; skip: number; pageSize: number; hasMore: boolean };
-type UserProfile = { name: string };
+type Category = { id: number; name: string; isActive: boolean };
 type ScreenState = 'idle' | 'locating' | 'loading' | 'ready' | 'empty' | 'denied' | 'services-off' | 'error';
 
 function getSessionToken() {
@@ -70,127 +66,32 @@ function formatDistance(meters: number) {
   return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
-function Header({ initial, fontsLoaded }: { initial: string; fontsLoaded: boolean }) {
-  return (
-    <View style={styles.header}>
-      <View accessible accessibilityLabel="Perambulando" style={styles.brand}>
-        <Text style={[styles.brandName, fontsLoaded && styles.brandNameFredoka]}>Perambulando</Text>
-        <Image resizeMode="contain" source={require('../../assets/perambulando-mark.png')} style={styles.brandMark} />
-      </View>
-      <Pressable accessibilityLabel="Abrir perfil" onPress={() => router.push('/perfil' as Href)} style={styles.avatar}>
-        <Text style={styles.avatarText}>{initial}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function NavItem({ active = false, icon, label, onPress }: { active?: boolean; icon: string; label: string; onPress?: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active, disabled: !active && !onPress }}
-      disabled={!active && !onPress}
-      onPress={onPress}
-      style={({ pressed }) => [styles.navItem, active && styles.navItemActive, pressed && styles.pressed]}
-    >
-      <Text style={[styles.navIcon, active && styles.navTextActive]}>{icon}</Text>
-      <Text style={[styles.navLabel, active && styles.navTextActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function NearbyMap({ focusKey, origin, items, onSelect }: { focusKey?: string; origin: Coordinates; items: NearbyItem[]; onSelect: (item: NearbyItem) => void }) {
-  const mapId = `nearby-map-${useId()}`;
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const receiveSelection = (event: MessageEvent) => {
-      const data = event.data as { source?: string; mapId?: string; key?: string } | null;
-      if (data?.source !== 'perambulando-nearby-map' || data.mapId !== mapId || !data.key) return;
-      const selected = items.find((item) => `${item.type}-${item.id}` === data.key);
-      if (selected) onSelect(selected);
-    };
-    globalThis.addEventListener('message', receiveSelection);
-    return () => globalThis.removeEventListener('message', receiveSelection);
-  }, [items, mapId, onSelect]);
-
-  if (Platform.OS !== 'web') {
-    return (
-      <View style={styles.nativeMapFallback}>
-        <Text style={styles.nativeMapIcon}>⌖</Text>
-        <Text style={styles.nativeMapText}>O mapa interativo está disponível na versão Web.</Text>
-      </View>
-    );
-  }
-
-  const markerData = JSON.stringify(items.map((item) => ({
-    key: `${item.type}-${item.id}`,
-    name: item.name,
-    imageUrl: item.imageUrl ?? '',
-    latitude: item.latitude,
-    longitude: item.longitude,
-  }))).replace(/</g, '\\u003c');
-  const mapDocument = `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-html,body,#map{height:100%;margin:0;background:#e8eee9} .leaflet-control-attribution{font:9px/1.2 Arial,sans-serif}
-.place-marker{position:relative;width:70px;height:88px;filter:drop-shadow(0 6px 5px rgba(0,43,92,.3))}
-.pin-body{position:absolute;top:10px;left:10px;width:50px;height:50px;border:3px solid #ff7a1a;border-radius:50% 50% 50% 0;box-sizing:border-box;background:linear-gradient(145deg,#ff7a1a,#ff4f00);transform:rotate(-45deg)}
-.pin-photo{position:absolute;top:5px;left:5px;width:34px;height:34px;overflow:hidden;border:3px solid #fff;border-radius:50%;box-sizing:border-box;background:#fff;transform:rotate(45deg)}
-.pin-photo img,.pin-photo span{width:100%;height:100%;object-fit:cover}
-.pin-photo span{display:flex;align-items:center;justify-content:center;color:#002b5c;font:800 14px Arial,sans-serif;background:#fff}
-.pin-shadow{position:absolute;left:17px;bottom:5px;width:36px;height:10px;border:4px solid #ff5a0a;border-radius:50%;box-sizing:border-box;opacity:.82}
-.pin-rays{position:absolute;top:0;right:0;width:24px;height:27px}
-.pin-rays i{position:absolute;display:block;width:13px;height:4px;border-radius:4px;background:#ff5a0a;transform-origin:left center}
-.pin-rays i:nth-child(1){left:2px;top:4px;transform:rotate(-66deg)} .pin-rays i:nth-child(2){left:8px;top:10px;transform:rotate(-28deg)} .pin-rays i:nth-child(3){left:10px;top:18px;transform:rotate(6deg)}
-.user-pin{width:18px;height:18px;border:4px solid #fff;border-radius:50%;background:#1976d2;box-shadow:0 2px 8px rgba(0,43,92,.38)}
-</style></head><body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
-(function(){
-var items=${markerData}; var mapId=${JSON.stringify(mapId)}; var focusKey=${JSON.stringify(focusKey ?? '')}; var markers={};
-var map=L.map('map',{zoomControl:true}).setView([${origin.latitude},${origin.longitude}],14);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
-var bounds=L.latLngBounds([[${origin.latitude},${origin.longitude}]]);
-L.marker([${origin.latitude},${origin.longitude}],{icon:L.divIcon({html:'<div class="user-pin"></div>',className:'',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).bindTooltip('Sua localização');
-function safe(value){return String(value||'').replace(/[&<>"']/g,function(char){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]})}
-items.forEach(function(item){
-  var visual=item.imageUrl?'<img src="'+safe(item.imageUrl)+'" alt="">':'<span>'+safe(item.name.charAt(0).toUpperCase())+'</span>';
-  var marker='<div class="place-marker"><div class="pin-rays"><i></i><i></i><i></i></div><div class="pin-body"><div class="pin-photo">'+visual+'</div></div><div class="pin-shadow"></div></div>';
-  var icon=L.divIcon({html:marker,className:'',iconSize:[70,88],iconAnchor:[35,82]});
-  var placeMarker=L.marker([item.latitude,item.longitude],{icon:icon,title:item.name}).addTo(map).on('click',function(){parent.postMessage({source:'perambulando-nearby-map',mapId:mapId,key:item.key},'*')});
-  markers[item.key]=placeMarker;
-  bounds.extend([item.latitude,item.longitude]);
-});
-if(items.length){map.fitBounds(bounds,{padding:[45,45],maxZoom:16})}
-if(focusKey&&markers[focusKey]){var focusedMarker=markers[focusKey];setTimeout(function(){map.flyTo(focusedMarker.getLatLng(),17,{duration:.65});focusedMarker.setZIndexOffset(1000)},180)}
-})();
-</script></body></html>`;
-
-  return createElement('iframe', {
-    srcDoc: mapDocument,
-    title: 'Mapa dos locais mais próximos',
-    sandbox: 'allow-scripts',
-    style: { width: '100%', height: '100%', border: 0 },
-  });
+function Header({ initial }: { initial: string }) {
+  return <AppHeader initial={initial} />;
 }
 
 export default function NearMeScreen() {
   const { width: viewportWidth } = useWindowDimensions();
-  const [fontsLoaded] = useFonts({ Fredoka_700Bold });
   const [token] = useState(getSessionToken);
-  const [userInitial, setUserInitial] = useState('U');
+  const userInitial = useUserInitial();
   const [state, setState] = useState<ScreenState>('idle');
   const [message, setMessage] = useState('Toque em “Usar minha localização” para permitir o acesso.');
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
   const [distanceKm, setDistanceKm] = useState(1);
-  const [items, setItems] = useState<NearbyItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
+  const [items, setItems] = useState<EnrichedPin[]>([]);
+  const [now, setNow] = useState(Date.now);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<NearbyItem | null>(null);
+  const [selection, setSelectedItem] = useState<NearbyItem | null>(null);
   const [mapFocusKey, setMapFocusKey] = useState<string | undefined>();
   const [mapSectionY, setMapSectionY] = useState(0);
-  const lastLoadedDistance = useRef<number | null>(null);
+  const lastLoadedQuery = useRef('');
+  const nextSkip = useRef(0);
+  const requestVersion = useRef(0);
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const filterKey = `${distanceKm}|${selectedCategoryIds.join(',')}`;
 
   const loadNearby = useCallback(async (location: Coordinates, maxDistanceKm: number, skip = 0) => {
     const query = new URLSearchParams({
@@ -199,22 +100,28 @@ export default function NearMeScreen() {
       MaxDistanceKm: String(maxDistanceKm),
       Skip: String(skip),
     });
+    selectedCategoryIds.forEach((categoryId) => query.append('CategoriesId', String(categoryId)));
     return requestJson<NearbyResponse>(`/api/Nearby/GetNearMe?${query.toString()}`, token);
-  }, [token]);
+  }, [selectedCategoryIds, token]);
 
   const loadMapItems = useCallback(async (location: Coordinates, maxDistanceKm: number) => {
     let response = await loadNearby(location, maxDistanceKm);
     const combined = [...response.items];
     let availableTypes = new Set(combined.map((item) => item.type));
-    while (response.hasMore && availableTypes.size < 2 && combined.length < 50) {
-      response = await loadNearby(location, maxDistanceKm, combined.length);
+    let skip = response.skip + response.items.length;
+    while (response.hasMore && response.items.length > 0 && (selectedCategoryIds.length > 0 || (availableTypes.size < 2 && combined.length < 50))) {
+      response = await loadNearby(location, maxDistanceKm, skip);
       combined.push(...response.items);
+      skip = response.skip + response.items.length;
       availableTypes = new Set(combined.map((item) => item.type));
     }
-    return { ...response, items: combined };
-  }, [loadNearby]);
+    const unique = [...new Map(combined.map((item) => [`${item.type}-${item.id}`, item])).values()];
+    const enriched = await loadNearbyPinDetails(unique, <T,>(path: string) => requestJson<T>(path, token));
+    return { ...response, hasMore: response.hasMore && response.items.length > 0, items: enriched, nextSkip: skip };
+  }, [loadNearby, selectedCategoryIds.length, token]);
 
   const requestLocation = useCallback(async () => {
+    const version = ++requestVersion.current;
     setState('locating');
     setMessage('Solicitando sua localização...');
     try {
@@ -237,11 +144,19 @@ export default function NearMeScreen() {
         latitude: current.coords.latitude,
         longitude: current.coords.longitude,
       };
+      setCoordinates(nextCoordinates);
+      if (version !== requestVersion.current) {
+        return;
+      }
+      lastLoadedQuery.current = filterKey;
       setState('loading');
       setMessage('Calculando o que está perto de você...');
       const response = await loadMapItems(nextCoordinates, distanceKm);
-      lastLoadedDistance.current = distanceKm;
-      setCoordinates(nextCoordinates);
+      if (version !== requestVersion.current) {
+        return;
+      }
+      lastLoadedQuery.current = filterKey;
+      nextSkip.current = response.nextSkip;
       setItems(response.items);
       setSelectedItem(null);
       setMapFocusKey(undefined);
@@ -249,31 +164,34 @@ export default function NearMeScreen() {
       setState(response.items.length > 0 ? 'ready' : 'empty');
       setMessage(response.items.length > 0 ? '' : `Não encontramos resultados em até ${distanceKm} km.`);
     } catch (error) {
+      if (version !== requestVersion.current) {
+        return;
+      }
       setState('error');
       setMessage(error instanceof Error ? error.message : 'Não foi possível obter sua localização.');
     }
-  }, [distanceKm, loadMapItems]);
+  }, [distanceKm, filterKey, loadMapItems]);
 
   useEffect(() => {
     let active = true;
-    if (token) {
-      requestJson<UserProfile>('/api/User/Profile', token)
-        .then((profile) => {
-          if (active) setUserInitial(profile.name.trim().charAt(0).toUpperCase() || 'U');
-        })
-        .catch(() => undefined);
-    }
+    requestJson<Category[]>('/api/Category/GetallCategories')
+      .then((result) => { if (active) setCategories(result.filter((category) => category.isActive)); })
+      .catch(() => undefined);
     return () => { active = false; };
-  }, [token]);
+  }, []);
 
   useEffect(() => {
-    if (!coordinates || lastLoadedDistance.current === distanceKm) return;
+    if (!coordinates || lastLoadedQuery.current === filterKey) return;
+    const version = ++requestVersion.current;
     let active = true;
     const timer = setTimeout(() => {
       void loadMapItems(coordinates, distanceKm)
         .then((response) => {
-          if (!active) return;
-          lastLoadedDistance.current = distanceKm;
+          if (!active || version !== requestVersion.current) {
+            return;
+          }
+          lastLoadedQuery.current = filterKey;
+          nextSkip.current = response.nextSkip;
           setItems(response.items);
           setSelectedItem(null);
           setMapFocusKey(undefined);
@@ -282,7 +200,9 @@ export default function NearMeScreen() {
           setMessage(response.items.length > 0 ? '' : `Não encontramos resultados em até ${distanceKm} km.`);
         })
         .catch((error) => {
-          if (!active) return;
+          if (!active || version !== requestVersion.current) {
+            return;
+          }
           setState('error');
           setMessage(error instanceof Error ? error.message : 'Não foi possível atualizar a consulta.');
         });
@@ -291,17 +211,39 @@ export default function NearMeScreen() {
       active = false;
       clearTimeout(timer);
     };
-  }, [coordinates, distanceKm, loadMapItems]);
+  }, [coordinates, distanceKm, filterKey, loadMapItems]);
+
+  const toggleCategory = (categoryId: number) => {
+    requestVersion.current += 1;
+    lastLoadedQuery.current = '';
+    setSelectedCategoryIds((current) => current.includes(categoryId) ? current.filter((id) => id !== categoryId) : [...current, categoryId]);
+    setSelectedItem(null);
+    setMapFocusKey(undefined);
+    if (coordinates) {
+      setState('loading');
+      setMessage('Aplicando os filtros de categoria...');
+    }
+  };
 
   const loadMore = async () => {
-    if (!coordinates || loadingMore) return;
+    if (!coordinates || loadingMore || state !== 'ready' || lastLoadedQuery.current !== filterKey) {
+      return;
+    }
+    const version = requestVersion.current;
     setLoadingMore(true);
     try {
-      const response = await loadNearby(coordinates, distanceKm, items.length);
-      setItems((current) => [...current, ...response.items]);
-      setHasMore(response.hasMore);
+      const response = await loadNearby(coordinates, distanceKm, nextSkip.current);
+      const enriched = await loadNearbyPinDetails(response.items, <T,>(path: string) => requestJson<T>(path, token));
+      if (version !== requestVersion.current) {
+        return;
+      }
+      nextSkip.current = response.skip + response.items.length;
+      setItems((current) => [...new Map([...current, ...enriched].map((item) => [`${item.type}-${item.id}`, item])).values()]);
+      setHasMore(response.hasMore && response.items.length > 0);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível carregar mais resultados.');
+      if (version === requestVersion.current) {
+        setMessage(error instanceof Error ? error.message : 'Não foi possível carregar mais resultados.');
+      }
     } finally {
       setLoadingMore(false);
     }
@@ -309,7 +251,9 @@ export default function NearMeScreen() {
 
   const openItem = (item: NearbyItem) => {
     if (item.type === 'Programming') {
-      router.push({ pathname: '/programacao/[programmingId]', params: { programmingId: String(item.id) } } as Href);
+      router.push({ pathname: '/programacao/[programmingId]', params: { programmingId: String(item.id), origin: 'nearby-map' } } as Href);
+    } else {
+      router.push({ pathname: '/estabelecimento', params: { hostId: String(item.id), origin: 'nearby-map' } } as Href);
     }
   };
 
@@ -319,15 +263,27 @@ export default function NearMeScreen() {
     pageScroll.current?.scrollTo({ animated: true, y: Math.max(0, mapSectionY - 12) });
   };
 
-  const nearestItems = [...items].sort((left, right) => left.distanceMeters - right.distanceMeters).slice(0, 5);
+  const mapItems = useMemo(() => resolveNearbyPins(items, now, selectedCategoryIds.length > 0), [items, now, selectedCategoryIds.length]);
+  const nearestItems = mapItems.slice(0, 5);
+  const selectedItem = selection ? mapItems.find((item) => item.id === selection.id && item.type === selection.type) ?? null : null;
+
+  useEffect(() => {
+    const boundaries = items.flatMap((item) => item.host?.programmings.flatMap((event) => [Date.parse(event.startDate), Date.parse(event.endDate)]) ?? [])
+      .filter((time) => Number.isFinite(time) && time > now);
+    if (!boundaries.length) {
+      return;
+    }
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(2147483647, Math.max(1, Math.min(...boundaries) - Date.now() + 25)));
+    return () => clearTimeout(timer);
+  }, [items, now]);
 
   const showStateCard = state !== 'ready';
 
   return (
     <View style={styles.viewport}>
-      <View style={[styles.appShell, { width: Math.min(viewportWidth, 430) }]}>
+      <View style={[styles.appShell, { width: responsiveShellWidth(viewportWidth) }]}>
         <StatusBar style="dark" />
-        <Header fontsLoaded={fontsLoaded} initial={userInitial} />
+        <Header initial={userInitial} />
 
         <ScrollView contentContainerStyle={styles.scrollContent} ref={pageScroll} showsVerticalScrollIndicator>
           <View style={styles.hero}>
@@ -371,6 +327,16 @@ export default function NearMeScreen() {
             <Text style={styles.sectionTitle}>Mais próximos primeiro</Text>
             <Text style={styles.sectionSubtitle}>Resultados registrados no Perambulando e ordenados pela distância real.</Text>
 
+            {categories.length > 0 ? <View style={styles.categoryFilter}>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: selectedCategoryIds.length === 0 }} onPress={() => { if (selectedCategoryIds.length === 0) { return; } requestVersion.current += 1; lastLoadedQuery.current = ''; setSelectedCategoryIds([]); setSelectedItem(null); setMapFocusKey(undefined); if (coordinates) { setState('loading'); setMessage('Exibindo todas as categorias...'); } }} style={[styles.categoryBullet, selectedCategoryIds.length === 0 && styles.categoryBulletActive]}><Text style={[styles.categoryBulletText, selectedCategoryIds.length === 0 && styles.categoryBulletTextActive]}>Todas</Text></Pressable>
+              {categories.map((category) => {
+                const selected = selectedCategoryIds.includes(category.id);
+                return <Pressable accessibilityRole="button" accessibilityState={{ selected }} key={category.id} onPress={() => toggleCategory(category.id)} style={[styles.categoryBullet, selected && styles.categoryBulletActive]}><Text style={[styles.categoryBulletText, selected && styles.categoryBulletTextActive]}>{category.name}</Text></Pressable>;
+              })}
+            </View> : null}
+
+            {selectedCategoryIds.length > 0 ? <Text style={styles.sectionSubtitle}>{categories.filter((category) => selectedCategoryIds.includes(category.id)).map((category) => category.name).join(' + ')}{'\n'}Mostrando locais de qualquer uma das categorias selecionadas.</Text> : null}
+
             {showStateCard ? (
               <View accessibilityRole={state === 'error' ? 'alert' : undefined} style={[styles.stateCard, state === 'error' && styles.errorCard]}>
                 {state === 'locating' || state === 'loading' ? <ActivityIndicator color={colors.orange} /> : <Text style={styles.stateIcon}>⌖</Text>}
@@ -385,20 +351,23 @@ export default function NearMeScreen() {
             {state === 'ready' && coordinates ? (
               <View style={styles.mapArea}>
                 <View style={styles.mapFrame}>
-                  <NearbyMap focusKey={mapFocusKey} items={items} onSelect={setSelectedItem} origin={coordinates} />
+                  <NearbyMap focusKey={mapFocusKey} items={mapItems} onSelect={setSelectedItem} origin={coordinates} />
                   {selectedItem ? (
                     <View style={styles.selectedCard}>
-                      <Pressable accessibilityLabel="Fechar detalhes do local" accessibilityRole="button" onPress={() => setSelectedItem(null)} style={styles.closeCardButton}>
+                      <Pressable accessibilityLabel="Fechar detalhes do local" accessibilityRole="button" onPress={(event) => { event.stopPropagation(); setSelectedItem(null); }} style={styles.closeCardButton}>
                         <Text style={styles.closeCardText}>×</Text>
                       </Pressable>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Ver ${selectedItem.type === 'Host' ? 'estabelecimento' : 'programação'} ${selectedItem.name}`} onPress={() => openItem(selectedItem)} style={styles.selectedOpen}>
                       {selectedItem.imageUrl ? <Image resizeMode="cover" source={{ uri: selectedItem.imageUrl }} style={styles.selectedImage} /> : <View style={styles.selectedFallback}><Text style={styles.selectedFallbackText}>{selectedItem.name.charAt(0).toUpperCase()}</Text></View>}
                       <View style={styles.selectedCopy}>
                         <Text style={styles.selectedType}>{selectedItem.type === 'Programming' ? 'PROGRAMAÇÃO' : 'ESTABELECIMENTO'} · {formatDistance(selectedItem.distanceMeters)}</Text>
                         <Text numberOfLines={1} style={styles.selectedName}>{selectedItem.name}</Text>
                         <Text numberOfLines={2} style={styles.selectedDescription}>{selectedItem.description || selectedItem.address}</Text>
                         <Text numberOfLines={1} style={styles.selectedAddress}>⌖ {selectedItem.address}</Text>
-                        {selectedItem.type === 'Programming' ? <Pressable accessibilityRole="button" onPress={() => openItem(selectedItem)} style={styles.detailsButton}><Text style={styles.detailsButtonText}>Ver programação</Text></Pressable> : null}
+                        <View style={styles.detailsButton}><Text style={styles.detailsButtonText}>{selectedItem.type === 'Programming' ? 'Ver programação' : 'Ver estabelecimento'} ›</Text></View>
                       </View>
+                      </Pressable>
+                      <RoadmapButton kind={selectedItem.type === 'Host' ? 'host' : 'programming'} id={selectedItem.id} name={selectedItem.name} />
                     </View>
                   ) : null}
                 </View>
@@ -408,7 +377,7 @@ export default function NearMeScreen() {
                   <Text style={styles.nearestSubtitle}>Os cinco eventos ou estabelecimentos com menor distância.</Text>
                   <View style={styles.nearestList}>
                     {nearestItems.map((item, index) => (
-                      <Pressable accessibilityHint="Centraliza o mapa e abre o card deste local" accessibilityRole="button" key={`${item.type}-${item.id}`} onPress={() => focusItemOnMap(item)} style={({ pressed }) => [styles.nearestCard, selectedItem?.id === item.id && selectedItem.type === item.type && styles.nearestCardSelected, pressed && styles.pressed]}>
+                      <View key={`${item.type}-${item.id}`}><Pressable accessibilityHint={item.type === 'Host' ? 'Abre descrição, horários e eventos do estabelecimento' : 'Centraliza o mapa e abre o card deste local'} accessibilityRole="button" key={`${item.type}-${item.id}`} onPress={() => item.type === 'Host' ? openItem(item) : focusItemOnMap(item)} style={({ pressed }) => [styles.nearestCard, selectedItem?.id === item.id && selectedItem.type === item.type && styles.nearestCardSelected, pressed && styles.pressed]}>
                         <View style={styles.nearestPosition}><Text style={styles.nearestPositionText}>{index + 1}</Text></View>
                         {item.imageUrl ? <Image resizeMode="cover" source={{ uri: item.imageUrl }} style={styles.nearestImage} /> : <View style={styles.nearestFallback}><Text style={styles.nearestFallbackText}>{item.name.charAt(0).toUpperCase()}</Text></View>}
                         <View style={styles.nearestCopy}>
@@ -417,7 +386,7 @@ export default function NearMeScreen() {
                           <Text style={styles.nearestDistance}>⌖ {formatDistance(item.distanceMeters)}</Text>
                         </View>
                         <Text style={styles.nearestArrow}>›</Text>
-                      </Pressable>
+                      </Pressable><RoadmapButton kind={item.type === 'Host' ? 'host' : 'programming'} id={item.id} name={item.name} /></View>
                     ))}
                   </View>
                 </View>
@@ -427,21 +396,16 @@ export default function NearMeScreen() {
           </View>
         </ScrollView>
 
-        <View style={styles.bottomNav}>
-          <NavItem icon="⌾" label="Explorar" onPress={() => router.push('/explorar' as Href)} />
-          <NavItem icon="⌕" label="Buscar" onPress={() => router.push('/explorar' as Href)} />
-          <NavItem active icon="⌖" label="Perto de você" />
-          <NavItem icon="♡" label="Favoritos" />
-          <NavItem icon="♙" label="Perfil" onPress={() => router.push('/perfil' as Href)} />
-        </View>
+        <AppBottomNav active="nearby" mode="user" />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  selectedOpen: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 11 },
   viewport: { flex: 1, alignItems: 'center', backgroundColor: '#E6DED2' },
-  appShell: { flex: 1, maxWidth: 430, minWidth: 0, overflow: 'hidden', backgroundColor: colors.background, borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#DDD8D2' },
+  appShell: { flex: 1, maxWidth: 760, minWidth: 0, overflow: 'hidden', backgroundColor: colors.background, borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#DDD8D2' },
   header: { minHeight: 70, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.line },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   brandName: { color: colors.ink, fontSize: 18, fontWeight: '700', letterSpacing: -0.5 },
@@ -460,6 +424,11 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: 20, paddingVertical: 22, borderBottomWidth: 1, borderBottomColor: colors.line },
   sectionTitle: { color: colors.ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
   sectionSubtitle: { marginTop: 5, color: colors.muted, fontSize: 10, lineHeight: 15 },
+  categoryFilter: { marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  categoryBullet: { minHeight: 32, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  categoryBulletActive: { borderColor: colors.orange, backgroundColor: colors.orangeSoft },
+  categoryBulletText: { color: colors.muted, fontSize: 9, fontWeight: '700' },
+  categoryBulletTextActive: { color: colors.orange, fontWeight: '800' },
   distanceControl: { marginTop: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   distanceHeader: { marginBottom: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   distanceHint: { flex: 1, color: colors.muted, fontSize: 10, lineHeight: 14 },
@@ -485,7 +454,7 @@ const styles = StyleSheet.create({
   nativeMapFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#E8EEE9' },
   nativeMapIcon: { color: colors.orange, fontSize: 30 },
   nativeMapText: { maxWidth: 240, color: colors.muted, fontSize: 11, lineHeight: 17, textAlign: 'center' },
-  selectedCard: { position: 'absolute', left: 12, right: 12, bottom: 12, minHeight: 145, padding: 11, paddingRight: 36, flexDirection: 'row', gap: 11, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, ...Platform.select({ web: { boxShadow: '0 8px 24px rgba(0,43,92,0.24)' }, default: { elevation: 8 } }) },
+  selectedCard: { position: 'absolute', left: 12, right: 12, bottom: 12, minHeight: 145, padding: 11, paddingRight: 36, flexDirection: 'column', gap: 11, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, ...Platform.select({ web: { boxShadow: '0 8px 24px rgba(0,43,92,0.24)' }, default: { elevation: 8 } }) },
   closeCardButton: { position: 'absolute', top: 7, right: 7, width: 28, height: 28, zIndex: 3, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.orangeSoft },
   closeCardText: { color: colors.orange, fontSize: 22, lineHeight: 23, fontWeight: '700' },
   selectedImage: { width: 94, minHeight: 123, borderRadius: 14 },
@@ -525,3 +494,4 @@ const styles = StyleSheet.create({
   navTextActive: { color: colors.orange, fontWeight: '800' },
   pressed: { opacity: 0.7 },
 });
+

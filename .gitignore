@@ -365,3 +365,5 @@ FodyWeavers.xsd
 
 # Segredos locais carregados automaticamente pelo Docker Compose
 .env
+
+.env.dev.*

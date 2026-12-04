@@ -3,9 +3,13 @@ import { useFonts } from 'expo-font';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import HostOpeningHours from '../HostOpeningHours';
+import { responsiveShellWidth } from '../theme/responsive';
+import { emptyOpeningWeek, loadedOpeningDays, openingWeekError, openingWeekPayload, type OpeningDay, type OpeningWeek } from '../openingHours';
 import {
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -26,6 +30,7 @@ const colors = {
   input: '#FCFAF6',
   success: '#257A48',
   successBackground: '#EFF9F0',
+  danger: '#B42318',
 };
 
 const apiBaseUrl = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5014').replace(/\/$/, '');
@@ -35,6 +40,7 @@ const hostIdStorageKey = 'perambulando.hostId';
 type WritableStorageLike = {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
 };
 
 function getWebSessionToken() {
@@ -170,6 +176,7 @@ type PreparedRegistration = {
     typeofhost: HostType;
     minPrice: number | null;
     maxPrice: number | null;
+    openingWeek?: OpeningWeek;
     address: Omit<AddressDraft, 'state'>;
   };
 };
@@ -213,6 +220,7 @@ type HostCreateResponse = {
 
 type ExistingHostResponse = {
   id: number;
+  isActive: boolean;
   typeofhost: HostType;
   minPrice: number | null;
   maxPrice: number | null;
@@ -224,10 +232,6 @@ type ExistingHostResponse = {
   description: string;
   addressId: number;
   address: Omit<AddressDraft, 'state'> & { id: number };
-};
-
-type HostEditResponse = ExistingHostResponse & {
-  isActive: boolean;
 };
 
 type ApiErrorBody = {
@@ -382,6 +386,7 @@ export default function HostRegistrationScreen() {
     sourceHostId?: string;
     editarHost?: string;
     hostId?: string;
+    origem?: string;
   }>();
   const { width: viewportWidth } = useWindowDimensions();
   const [fontsLoaded] = useFonts({ Fredoka_700Bold });
@@ -400,6 +405,15 @@ export default function HostRegistrationScreen() {
   const [sourceHostName, setSourceHostName] = useState('');
   const [sourceCnpjInitialized, setSourceCnpjInitialized] = useState(false);
   const [editingHostInitialized, setEditingHostInitialized] = useState(false);
+  const [openingDays, setOpeningDays] = useState<OpeningDay[]>(emptyOpeningWeek);
+  const [openingError, setOpeningError] = useState('');
+  const [openingLoad, setOpeningLoad] = useState<LookupState>({ status: 'idle', message: '' });
+  const [hoursLoadedFor, setHoursLoadedFor] = useState<number | null>(null);
+  const [pendingHoursHost, setPendingHoursHost] = useState<{ id: number; name: string; addressId: number } | null>(null);
+  const submitting = useRef(false);
+  const [deactivationHost, setDeactivationHost] = useState<ExistingHostResponse | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
+  const [deactivationError, setDeactivationError] = useState('');
   const [submission, setSubmission] = useState<SubmissionState>({
     status: 'idle',
     message: '',
@@ -437,6 +451,96 @@ export default function HostRegistrationScreen() {
   const isEditingHost =
     Boolean(existingSessionToken) && params.editarHost === '1' && editingHostId > 0;
   const isAuthenticatedHostFlow = isAddingHostToExistingAccount || isEditingHost;
+  const supportsOpeningHours = hostDraft.typeofhost === 1 || hostDraft.typeofhost === 2;
+  const editingHost = existingHosts.find((host) => host.id === editingHostId);
+  const originalHostType = editingHost?.typeofhost;
+  const needsExistingHours = isEditingHost && originalHostType !== 0;
+  const openingUnavailable = supportsOpeningHours && needsExistingHours && hoursLoadedFor !== editingHostId;
+
+  const returnFromHostRegistration = () => {
+    switch (params.origem) {
+      case 'cadastro':
+        router.replace('/cadastro');
+        return;
+      case 'comercio':
+        router.replace({ pathname: '/comercio', params: { gestao: '1' } });
+        return;
+      case 'criar_evento':
+        router.replace('/criar_evento' as never);
+        return;
+      case 'home':
+        router.replace('/home');
+        return;
+      case 'painel':
+        router.replace('/painel');
+        return;
+      case 'perfil':
+        router.replace('/perfil');
+        return;
+      case 'meus_eventos':
+        router.replace('/meus_eventos');
+        return;
+      default:
+        router.replace(isAuthenticatedHostFlow ? '/meus_eventos' : '/home');
+    }
+  };
+
+  const continueAfterSuccess = () => {
+    switch (params.origem) {
+      case 'comercio':
+        router.replace({ pathname: '/comercio', params: { gestao: '1' } });
+        return;
+      case 'criar_evento':
+        router.replace('/criar_evento' as never);
+        return;
+      case 'painel':
+        router.replace('/painel');
+        return;
+      case 'perfil':
+        router.replace('/perfil');
+        return;
+      default:
+        router.replace('/meus_eventos');
+    }
+  };
+
+  const successActionLabel =
+    params.origem === 'comercio'
+      ? 'Voltar para meus estabelecimentos'
+      : params.origem === 'criar_evento'
+        ? 'Continuar criando evento'
+        : params.origem === 'painel'
+          ? 'Voltar ao painel'
+          : params.origem === 'perfil'
+            ? 'Voltar ao perfil'
+            : 'Ir para meus eventos';
+
+  const loadOpeningHours = useCallback((signal?: AbortSignal) => {
+    return apiRequest<OpeningWeek>(`/api/Host/${editingHostId}/OpeningHours`, {
+      signal,
+      headers: { Authorization: `Bearer ${existingSessionToken}` },
+    }).then((week) => {
+      if (signal?.aborted) {
+        return;
+      }
+      setOpeningDays(loadedOpeningDays(week));
+      setHoursLoadedFor(editingHostId);
+      setOpeningLoad({ status: 'success', message: '' });
+    }).catch((error) => {
+      if (signal?.aborted) {
+        return;
+      }
+      setOpeningLoad({ status: 'error', message: error instanceof Error ? error.message : 'Não foi possível carregar o funcionamento.' });
+    });
+  }, [editingHostId, existingSessionToken]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (isEditingHost && editingHostInitialized && originalHostType !== 0) {
+      void loadOpeningHours(controller.signal);
+    }
+    return () => controller.abort();
+  }, [isEditingHost, editingHostInitialized, originalHostType, loadOpeningHours]);
 
   useEffect(() => {
     if (!isAuthenticatedHostFlow) {
@@ -855,7 +959,99 @@ export default function HostRegistrationScreen() {
     return prepared;
   };
 
+  const saveOnlyOpeningHours = async () => {
+    const host = pendingHoursHost ?? existingHosts.find((item) => item.id === editingHostId);
+    if (!host || openingUnavailable || submitting.current) {
+      return;
+    }
+    const error = openingWeekError(openingDays);
+    setOpeningError(error);
+    if (error) {
+      return;
+    }
+    submitting.current = true;
+    setSubmission({ status: 'submitting', message: 'Salvando somente o funcionamento...' });
+    try {
+      await apiRequest(`/api/Host/${host.id}/OpeningHours`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${existingSessionToken}` },
+        body: JSON.stringify(openingWeekPayload(openingDays)),
+      });
+      setSubmission({ status: 'success', message: `Funcionamento de ${host.name} salvo.${pendingHoursHost ? ' Os dados do estabelecimento também já foram salvos.' : ' Os demais dados do estabelecimento não foram alterados.'}`, hostId: host.id, addressId: host.addressId });
+      setPendingHoursHost(null);
+    } catch (error) {
+      setSubmission({ status: 'error', message: `${pendingHoursHost ? 'Os dados do estabelecimento já foram salvos. ' : ''}O funcionamento ainda não foi confirmado. ${error instanceof Error ? error.message : 'Tente novamente.'}` });
+    } finally {
+      submitting.current = false;
+    }
+  };
+
+  const closeDeactivation = () => {
+    if (!deactivating && !submitting.current) {
+      setDeactivationHost(null);
+      setDeactivationError('');
+    }
+  };
+
+  const deactivateHost = async () => {
+    if (submitting.current || !isEditingHost || !editingHost?.isActive || deactivationHost?.id !== editingHost.id) {
+      return;
+    }
+
+    const hostId = editingHost.id;
+    submitting.current = true;
+    setDeactivating(true);
+    setDeactivationError('');
+
+    try {
+      await apiRequest<void>(`/api/Host/${hostId}/Delete`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${existingSessionToken}` },
+      });
+    } catch (error) {
+      setDeactivationError(error instanceof ApiRequestError && error.status === 401
+        ? 'Sua sessão expirou. Entre novamente para desativar o estabelecimento.'
+        : error instanceof ApiRequestError && error.status === 403
+          ? 'Sua conta não tem permissão para desativar este estabelecimento.'
+          : error instanceof ApiRequestError && error.status === 404
+            ? 'Este estabelecimento não está mais disponível para desativação.'
+            : 'Não foi possível confirmar a desativação. Tente novamente.');
+      return;
+    } finally {
+      submitting.current = false;
+      setDeactivating(false);
+    }
+
+    setExistingHosts((hosts) => hosts.filter((host) => host.id !== hostId));
+    setDeactivationHost(null);
+    try {
+      const storage = (globalThis as { sessionStorage?: WritableStorageLike }).sessionStorage;
+      if (storage?.getItem(hostIdStorageKey) === String(hostId)) {
+        storage.removeItem(hostIdStorageKey);
+      }
+    } catch {
+      // A desativação já foi confirmada pela API.
+    }
+    router.replace({ pathname: '/comercio', params: { gestao: '1', desativado: String(hostId) } });
+  };
+
   const submitRegistration = async () => {
+    if (submitting.current) {
+      return;
+    }
+    if (openingUnavailable) {
+      setSubmission({ status: 'error', message: 'Carregue o funcionamento atual antes de salvar, para preservar os horários existentes.' });
+      return;
+    }
+    const hoursError = supportsOpeningHours ? openingWeekError(openingDays) : '';
+    setOpeningError(hoursError);
+    if (hoursError) {
+      setSubmission({ status: 'error', message: 'Revise a seção de funcionamento antes de continuar.' });
+      return;
+    }
+    if (pendingHoursHost) {
+      await saveOnlyOpeningHours();
+      return;
+    }
     if (isAuthenticatedHostFlow && !existingHostsLoaded) {
       setSubmission({ status: 'error', message: 'Não foi possível validar os perfis da conta atual.' });
       return;
@@ -867,8 +1063,14 @@ export default function HostRegistrationScreen() {
       return;
     }
 
+    if (supportsOpeningHours && !isEditingHost) {
+      prepared.host.openingWeek = openingWeekPayload(openingDays);
+    }
+
+    submitting.current = true;
     setSubmission({ status: 'submitting', message: 'Enviando cadastro...' });
     let accountCreatedDuringAttempt = false;
+    let hostSavedBeforeHours = false;
 
     try {
       let accessToken = existingSessionToken;
@@ -906,15 +1108,24 @@ export default function HostRegistrationScreen() {
       const authorization = { Authorization: `Bearer ${accessToken}` };
 
       if (isEditingHost) {
-        const updated = await apiRequest<HostEditResponse>(`/api/Host/${editingHostId}/Edit`, {
+        const updated = await apiRequest<ExistingHostResponse>(`/api/Host/${editingHostId}/Edit`, {
           method: 'PUT',
           headers: authorization,
           body: JSON.stringify(prepared.host),
         });
         storeWebSession(accessToken, updated.id);
+        if (supportsOpeningHours) {
+          hostSavedBeforeHours = true;
+          setPendingHoursHost({ id: updated.id, name: updated.name, addressId: updated.addressId });
+          await apiRequest(`/api/Host/${updated.id}/OpeningHours`, {
+            method: 'PUT', headers: authorization,
+            body: JSON.stringify(openingWeekPayload(openingDays)),
+          });
+          setPendingHoursHost(null);
+        }
         setSubmission({
           status: 'success',
-          message: `${updated.name} foi atualizado com sucesso.`,
+          message: `${updated.name} foi atualizado com sucesso.${supportsOpeningHours ? ' Funcionamento salvo.' : ''}`,
           hostId: updated.id,
           addressId: updated.addressId,
         });
@@ -936,7 +1147,7 @@ export default function HostRegistrationScreen() {
 
       setSubmission({
         status: 'success',
-        message: `${created.result.name} foi cadastrado com sucesso.`,
+        message: `${created.result.name} foi cadastrado com sucesso.${supportsOpeningHours ? ' Funcionamento salvo.' : ''}`,
         hostId: created.result.id,
         addressId: created.result.addressId,
       });
@@ -947,23 +1158,27 @@ export default function HostRegistrationScreen() {
           : error instanceof Error
             ? error.message
             : 'Não foi possível concluir o cadastro.';
-      const partialMessage = accountCreatedDuringAttempt
+      const partialMessage = hostSavedBeforeHours
+        ? `Os dados do estabelecimento foram salvos, mas o funcionamento ainda não foi confirmado. ${baseMessage}`
+        : accountCreatedDuringAttempt
         ? `A conta foi criada, mas o host não foi gravado. ${baseMessage}`
         : baseMessage;
       setSubmission({ status: 'error', message: partialMessage });
+    } finally {
+      submitting.current = false;
     }
   };
 
   return (
     <View style={styles.viewport}>
-      <View style={[styles.appShell, { width: Math.min(viewportWidth, 430) }]}>
+      <View style={[styles.appShell, { width: responsiveShellWidth(viewportWidth) }]}>
         <StatusBar style="dark" />
 
         <View style={styles.header}>
           <Pressable
             accessibilityLabel="Voltar"
             accessibilityRole="button"
-            onPress={() => router.replace(isAuthenticatedHostFlow ? '/meus_eventos' : '/')}
+            onPress={returnFromHostRegistration}
             style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
           >
             <Text style={styles.backIcon}>‹</Text>
@@ -1013,6 +1228,7 @@ export default function HostRegistrationScreen() {
               </Text>
             </View>
 
+            <View pointerEvents={pendingHoursHost || submission.status === 'submitting' ? 'none' : 'auto'} style={{ gap: 14, opacity: pendingHoursHost ? 0.55 : 1 }}>
             {isAuthenticatedHostFlow ? (
               <View style={styles.existingAccountNotice}>
                 <Text style={styles.existingAccountNoticeTitle}>
@@ -1321,19 +1537,33 @@ export default function HostRegistrationScreen() {
 
             </View>
 
+            </View>
+
+            {supportsOpeningHours ? <View style={styles.card}>
+              <SectionTitle number={isAuthenticatedHostFlow ? '03' : '04'} title="Funcionamento" description="Quando seu estabelecimento recebe o público" />
+              {pendingHoursHost ? <Text accessibilityRole="alert" style={styles.pendingNoticeText}>Os dados do estabelecimento já foram salvos. Ajuste os horários abaixo e tente salvar somente o funcionamento.</Text> : null}
+              {openingUnavailable ? <View style={{ gap: 10 }}>
+                <Text accessibilityRole={openingLoad.status === 'error' ? 'alert' : undefined} style={styles.pendingNoticeText}>{openingLoad.message || 'Aguardando os horários atuais...'}</Text>
+                {openingLoad.status === 'error' ? <Pressable accessibilityRole="button" onPress={() => { setOpeningLoad({ status: 'loading', message: 'Carregando funcionamento...' }); void loadOpeningHours(); }} style={styles.returnToHostsButton}><Text style={styles.returnToHostsButtonText}>Tentar carregar novamente</Text></Pressable> : null}
+              </View> : <HostOpeningHours days={openingDays} disabled={submission.status === 'submitting'} error={openingError} onChange={(days) => { setOpeningDays(days); setOpeningError(''); if (!pendingHoursHost) { resetValidation(); } }} />}
+              {isEditingHost && originalHostType !== 0 && !pendingHoursHost && !openingUnavailable ? <Pressable accessibilityRole="button" disabled={submission.status === 'submitting'} onPress={() => void saveOnlyOpeningHours()} style={[styles.returnToHostsButton, submission.status === 'submitting' && styles.buttonDisabled]}><Text style={styles.returnToHostsButtonText}>Salvar apenas funcionamento</Text></Pressable> : null}
+            </View> : null}
+
             <Pressable
               accessibilityRole="button"
-              disabled={submission.status === 'submitting'}
+              disabled={submission.status === 'submitting' || openingUnavailable}
               onPress={submitRegistration}
               style={({ pressed }) => [
                 styles.primaryButton,
                 pressed && styles.pressed,
-                submission.status === 'submitting' && styles.buttonDisabled,
+                (submission.status === 'submitting' || openingUnavailable) && styles.buttonDisabled,
               ]}
             >
               <Text style={styles.primaryButtonText}>
                 {submission.status === 'submitting'
                   ? 'Enviando...'
+                  : pendingHoursHost
+                    ? 'Tentar salvar funcionamento'
                   : isEditingHost
                     ? 'Salvar alterações'
                     : 'Cadastrar host'}
@@ -1351,20 +1581,18 @@ export default function HostRegistrationScreen() {
                     {submission.message} ID do host: {submission.hostId}. ID do endereço:{' '}
                     {submission.addressId}.
                   </Text>
-                  {isAuthenticatedHostFlow ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => router.replace('/meus_eventos')}
-                      style={styles.returnToHostsButton}
-                    >
-                      <Text style={styles.returnToHostsButtonText}>Voltar para meus eventos</Text>
-                    </Pressable>
-                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={continueAfterSuccess}
+                    style={styles.returnToHostsButton}
+                  >
+                    <Text style={styles.returnToHostsButtonText}>{successActionLabel}</Text>
+                  </Pressable>
                 </View>
               </View>
             ) : submission.status === 'error' ? (
               <View accessibilityRole="alert" style={styles.errorNotice}>
-                <Text style={styles.errorNoticeTitle}>Cadastro não concluído</Text>
+                <Text style={styles.errorNoticeTitle}>{pendingHoursHost ? 'Funcionamento não confirmado' : isEditingHost ? 'Alterações não concluídas' : 'Cadastro não concluído'}</Text>
                 <Text style={styles.errorNoticeText}>{submission.message}</Text>
               </View>
             ) : (
@@ -1380,8 +1608,38 @@ export default function HostRegistrationScreen() {
               </View>
             )}
 
+            {isEditingHost && editingHostInitialized && editingHost?.isActive ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={submission.status === 'submitting' || deactivating}
+                onPress={() => setDeactivationHost(editingHost)}
+                style={[styles.deactivateButton, (submission.status === 'submitting' || deactivating) && styles.buttonDisabled]}
+              >
+                <Text style={styles.primaryButtonText}>Desativar estabelecimento</Text>
+              </Pressable>
+            ) : null}
           </ScrollView>
         </KeyboardAvoidingView>
+        <Modal animationType="fade" transparent visible={deactivationHost !== null} onRequestClose={closeDeactivation}>
+          <View style={styles.modalBackdrop}>
+            <View accessibilityViewIsModal style={styles.deactivationDialog}>
+              <Text accessibilityRole="header" style={styles.deactivationTitle}>Desativar estabelecimento?</Text>
+              <Text style={styles.deactivationText}>
+                {deactivationHost?.name} e suas programações deixarão de aparecer nas buscas e listagens públicas.
+              </Text>
+              {deactivationError ? <Text accessibilityRole="alert" style={styles.errorNoticeText}>{deactivationError}</Text> : null}
+              <View style={styles.deactivationActions}>
+                <Pressable accessibilityRole="button" disabled={deactivating} onPress={closeDeactivation} style={styles.cancelDeactivation}>
+                  <Text style={styles.cancelDeactivationText}>Cancelar</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={deactivating} onPress={() => void deactivateHost()}
+                  style={[styles.deactivateButton, deactivating && styles.buttonDisabled]}>
+                  <Text style={styles.primaryButtonText}>{deactivating ? 'Desativando…' : 'Confirmar desativação'}</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </View>
     </View>
   );
@@ -1396,7 +1654,7 @@ const styles = StyleSheet.create({
   appShell: {
     flex: 1,
     width: '100%',
-    maxWidth: 430,
+    maxWidth: 760,
     minWidth: 0,
     alignSelf: 'center',
     overflow: 'hidden',
@@ -1691,6 +1949,14 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.62,
   },
+  deactivateButton: { minHeight: 48, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: colors.danger },
+  modalBackdrop: { flex: 1, padding: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 43, 92, 0.55)' },
+  deactivationDialog: { width: '100%', maxWidth: 440, padding: 20, gap: 12, borderRadius: 18, backgroundColor: colors.card },
+  deactivationTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' },
+  deactivationText: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  deactivationActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
+  cancelDeactivation: { minHeight: 48, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 13, borderWidth: 1, borderColor: colors.line },
+  cancelDeactivationText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   securityNotice: {
     padding: 15,
     flexDirection: 'row',

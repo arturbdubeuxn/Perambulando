@@ -11,9 +11,17 @@ public class NearbyRepository : INearbyRepository
         int? excludedHostId = null, int? excludedProgrammingId = null)
     {
         var now = DateTime.UtcNow;
+        var categoryIds = filter.CategoriesId ?? new List<int>();
+        var selectedCategories = Db.Categories.Where(category => category.IsActive && categoryIds.Contains(category.Id));
         var hosts = from host in Db.Hosts.AsNoTracking()
-                    where host.IsActive && (host.Typeofhost == Hosts.TypeofHost.Gastronomy || host.Typeofhost == Hosts.TypeofHost.Business) && (!excludedHostId.HasValue || host.Id != excludedHostId.Value)
-                        && !Db.Programmings.Any(programming => programming.IsActive && programming.EndDate > now && programming.AddressId == host.AddressId)
+                    where host.IsActive && (host.Typeofhost == Hosts.TypeofHost.Gastronomy || host.Typeofhost == Hosts.TypeofHost.Business)
+                        && (!excludedHostId.HasValue || host.Id != excludedHostId.Value)
+                        && ((categoryIds.Count == 0
+                             && !Db.Programmings.Any(programming => programming.IsActive && programming.EndDate > now && programming.AddressId == host.AddressId))
+                            || (filter.IncludePreferredHosts && selectedCategories.Any(category =>
+                                (host.Typeofhost == Hosts.TypeofHost.Gastronomy && category.Name.Trim().ToLower() == "gastronomia")
+                                || (host.Typeofhost == Hosts.TypeofHost.Business
+                                    && (category.Name.Trim().ToLower() == "comércio" || category.Name.Trim().ToLower() == "comercio")))))
                         && host.Address.Location != null && host.Address.Location.IsWithinDistance(origin, maxMeters)
                         && (minMeters == 0 || host.Address.Location.Distance(origin) > minMeters)
                     select new NearbyItem
@@ -26,6 +34,7 @@ public class NearbyRepository : INearbyRepository
                     };
         var programmings = from programming in Db.Programmings.AsNoTracking()
                            where programming.IsActive && programming.Host.IsActive && programming.EndDate > now
+                               && (categoryIds.Count == 0 || Db.ProgrammingXCategories.Any(link => link.ProgrammingId == programming.Id && link.Category.IsActive && categoryIds.Contains(link.CategoryId)))
                                && (!excludedProgrammingId.HasValue || programming.Id != excludedProgrammingId.Value)
                                && programming.Address.Location != null && programming.Address.Location.IsWithinDistance(origin, maxMeters)
                                && (minMeters == 0 || programming.Address.Location.Distance(origin) > minMeters)

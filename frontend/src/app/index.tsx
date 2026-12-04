@@ -1,3 +1,1 @@
-import CreateEventScreen from '../CreateEventScreen';
-
-export default CreateEventScreen;
+export { default } from '../HomeScreen';

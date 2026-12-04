@@ -1,5 +1,81 @@
 # Documentação do Perambulando
 
+## Desativação de estabelecimento — 28/11/2026
+
+A edição de um estabelecimento ativo agora oferece desativação com confirmação e retorno à lista de gestão. O frontend usa 47 dos 51 endpoints. Consulte [o fluxo e as validações](08-arquitetura-frontend-backend.md#desativação-de-estabelecimento-pela-gestão--28112026).
+
+## Botão de roteiro nos cartões de Explorar — 28/11/2026
+
+O botão Adicionar ao roteiro fica dentro de cada cartão de programação ou estabelecimento em Explorar. Consulte [a padronização e as validações](08-arquitetura-frontend-backend.md#botão-de-roteiro-nos-cartões-de-explorar--28112026).
+
+## Locais próximos em grade — 28/11/2026
+
+Os resultados de proximidade nos detalhes de programações e estabelecimentos agora aparecem em [duas colunas](08-arquitetura-frontend-backend.md#locais-próximos-em-grade--28112026).
+
+## Agendas e proximidade — 28/11/2026
+
+A agenda completa e as consultas específicas de proximidade foram integradas aos fluxos existentes. No Para você, as datas das programações aparecem nos cartões do carrossel atual. O frontend usa 46 dos 51 endpoints de negócio. Consulte [comportamento e validações](08-arquitetura-frontend-backend.md#agendas-e-consultas-de-proximidade-complementares--28112026).
+
+## Galeria de fotos dos estabelecimentos — 28/11/2026
+
+Gastronomia e Comércio ganharam uma galeria pública com gestão por URL em Meus estabelecimentos. Os três endpoints de fotos estão integrados, elevando para 42 de 51 as rotas consumidas pelo frontend. Consulte [implementação e validações](08-arquitetura-frontend-backend.md#galeria-de-fotos-dos-estabelecimentos--28112026).
+
+## Favoritos em duas colunas — 27/11/2026
+
+Rolês salvos mostra programações e estabelecimentos em uma [grade de duas colunas com filtros de categoria](08-arquitetura-frontend-backend.md#favoritos-em-duas-colunas--27112026).
+
+## Hierarquia visual de Explorar — 27/11/2026
+
+As cinco seções principais de Explorar ganharam fundos suaves distintos e textos que esclarecem a função de cada bloco. Consulte [as mudanças e validações](08-arquitetura-frontend-backend.md#hierarquia-visual-de-explorar--27112026).
+
+## Mapa do estabelecimento — 27/11/2026
+
+Os detalhes do estabelecimento ganharam a seção “Onde fica” com o mapa usado na página de programação. O endereço recebe o pin do estabelecimento com sua imagem e o ponto azul indica a localização autorizada do usuário. Leia sobre a resolução do endereço e as [validações do mapa](08-arquitetura-frontend-backend.md#mapa-do-estabelecimento--27112026).
+
+## Para você em Explorar — 27/11/2026
+
+O carrossel entre Destaques da semana e Estabelecimentos no Recife usa as preferências do perfil para mostrar programações e estabelecimentos em ordem de distância. Consulte [o filtro, a localização e as validações](08-arquitetura-frontend-backend.md#para-você-em-explorar--27112026).
+
+## Carga de 50 hosts e 50 programações no Rosarinho — 27/11/2026
+
+O [script de carga](validacoes/carga-rosarinho-50-2026-11-27.sql) adicionou um host por programação, com 25 produtores de eventos, 13 hosts de gastronomia e 12 de comércio. Os 50 endereços distintos reaproveitam referências OpenStreetMap da [agenda georreferenciada](validacoes/agenda-enderecos-2026-11-27.sql), com cinco em Rosarinho e os demais em Aflitos, Arruda, Encruzilhada, Espinheiro, Jaqueira, Ponto de Parada e Tamarineira. Hosts e eventos são fictícios. Os vínculos usam as seis categorias ativas do catálogo, com Gratuito associado aos 20 eventos sem cobrança.
+
+A carga e sua reexecução foram conferidas no PostgreSQL local em Docker. O banco ficou com 51 hosts e 50 programações no total, incluindo um host preexistente. Os 50 endereços do lote têm coordenadas e as categorias foram conferidas pelo vínculo com as programações. A revisão visual no aplicativo permanece pendente.
+
+## Preferências de Feed — 27/11/2026
+
+O perfil do usuário salva automaticamente até três preferências usando as seis categorias ativas verificadas no banco local e na API. Consulte a [implementação, a carga SQL e as validações](08-arquitetura-frontend-backend.md#preferências-de-feed-no-perfil--27112026).
+
+## Roteiros com timeline — 27/11/2026
+
+A navegação do visitante agora tem Roteiro no lugar de Buscar. `/roteiro` integra os cinco endpoints de Roadmap e mostra uma timeline de eventos e estabelecimentos, com horários editáveis e seleção por filtros combinados. Cards e mapa compartilham o botão + verde de inclusão/remoção. O chat permanece em `/roteiro_ia`. “Meus roteiros” funciona sem conta: IDs das versões públicas criadas são mantidos no navegador e recarregados por `Details`; com JWT, a listagem, edição e exclusão continuam vinculadas ao proprietário. O visitante não recebe falsa propriedade: alterar um roteiro anônimo salvo cria nova versão. ESLint, TypeScript e 12 testes específicos de roteiro aprovados. Implementação e limitações em [roteiros e timeline](validacoes/roteiros-timeline-2026-11-27.md). A cobertura atual é de 39/51 endpoints, restando 12; a auditoria abaixo representa o momento anterior. Backend e PDFs preservados.
+
+## Cobertura dos endpoints no frontend — 27/11/2026
+
+Auditoria estática do código atual: 51 endpoints de negócio nos controllers, 34 com chamadas no frontend e 17 sem consumo identificado. A contagem inclui rotas e métodos montados dinamicamente; não comprova funcionamento em execução nem necessidade de integrar todas as consultas alternativas. Lista completa, evidências e limites no [relatório de cobertura](validacoes/cobertura-endpoints-frontend-2026-11-27.md). Nenhum código, banco ou PDF alterado.
+
+## Montar roteiro com IA — 27/11/2026
+
+Nova entrada abaixo da busca de Explorar abre `/roteiro_ia`, com sugestões rápidas, mensagens e opções clicáveis do catálogo. Usa o endpoint público TravelChat existente, sem login obrigatório nem alteração do backend. Trata consulta, vazio e falha; não simula respostas em produção nem promete roteiro ordenado/sem conflitos. Interface e contrato testados com API simulada; provedor real não chamado. Implementação e dependências de configuração em [chat de roteiro](validacoes/chat-roteiro-2026-11-27.md). PDFs preservados.
+
+## Favoritos nos detalhes sem login — 27/11/2026
+
+Programações e estabelecimentos podem ser favoritados diretamente nos detalhes sem conta, reutilizando a coleção local de Explorar/Favoritos. Os corações permanecem coerentes entre telas e após recarregar. JWT existente continua sendo usado para programações quando disponível; estabelecimentos permanecem locais. Backend preservado. Implementação, testes e limites em [favoritos sem login](validacoes/favoritos-sem-login-2026-11-27.md). PDFs preservados.
+
+Padronização visual na mesma data: coração do estabelecimento movido do cabeçalho para o canto da foto, com tamanho, cores e sombra das postagens de Explorar. Persistência sem login preservada; posição e clique conferidos no navegador com API simulada.
+
+## Locais mais próximos no estabelecimento — 27/11/2026
+
+O perfil agora termina com até cinco locais próximos, usando a posição do estabelecimento, sem exigir login ou localização pessoal. Exclui o próprio host e suas programações, pagina quando necessário e permite abrir estabelecimentos/eventos. Reutiliza as funções de proximidade e localização da página de evento. Backend e banco preservados; testes e verificações do frontend aprovados. Detalhes e limites em [locais próximos do estabelecimento](validacoes/estabelecimento-proximos-2026-11-27.md). PDFs preservados.
+
+## Soma das categorias do mapa — 27/11/2026
+
+Filtros selecionados são combinados por união: Música + Feiras + Oficinas mostra os locais de qualquer uma delas. O frontend passa a buscar todas as páginas da seleção, deduplicar eventos e preservar estabelecimentos com eventos futuros pelo pin azul. Respostas antigas não substituem uma nova seleção. Backend e banco preservados. Implementação e validações em [categorias combinadas](validacoes/categorias-mapa-2026-11-27.md). PDFs preservados.
+
+## Agenda, endereços e pins por horário — 27/11/2026
+
+Os 75 hosts fictícios receberam dois eventos passados e dois futuros cada, mais cinco eventos em andamento para demonstração. O lote totaliza 355 eventos com imagens e categorias. Endereços reais de referência do OpenStreetMap foram gravados com coordenadas e bairros conferidos na base municipal. O frontend mostra o estabelecimento em azul e o substitui pelo evento somente durante sua duração, mantendo o backend sem novas alterações. Detalhes da programação usam o mesmo mapa vetorial e as referências para calcular proximidade. Backup, script, fontes, testes e limites em [agenda e localização](validacoes/agenda-enderecos-2026-11-27.md). PDFs preservados.
+
 > Ambiente local de banco atualizado em 26/10/2026: o PostgreSQL 17.11 com PostGIS 3.6.4 definido pelo projeto usa `127.0.0.1:5434`, pois 5432 e 5433 já estão ocupadas por instalações anteriores preservadas. Compose e `appsettings.Development.json` local foram alinhados; as 16 migrations existentes foram aplicadas ao volume novo. O banco anterior foi preservado, mas seus registros não foram migrados. Nenhum código funcional, model, migration ou contrato HTTP foi alterado. Consulte [Docker](05-docker.md).
 
 > Atualização estrutural de 26/10/2026: o código foi organizado como um único repositório com `backend/` e `frontend/`. A solução e o projeto .NET mantêm o nome `Projetos - 4` dentro de `backend/`. `frontend/` contém a aplicação Expo/React Native Web com TypeScript, identidade visual Perambulando e rotas locais para criação de evento e cadastro de host, ainda sem integração com a API. `docs/`, `docker/` e `compose.postgis.yaml` permanecem na raiz. O backend não teve contratos, regras, modelos, migrations ou configuração de execução alterados. Consulte [Arquitetura frontend e backend](08-arquitetura-frontend-backend.md) para a descrição completa. PDFs não foram regenerados.
@@ -1426,9 +1502,9 @@ Tocar em uma programação de `/explorar` abre `/programacao/[programmingId]`, c
 
 A nova rota `/perto_de_voce` solicita permissão somente quando o usuário toca em “Usar minha localização” e consulta `Nearby/GetNearMe` com JWT, latitude, longitude, faixa e paginação. Exibe programações e estabelecimentos registrados na ordem de distância calculada pelo backend, com quatro faixas de 0 a 20 km e estados para permissão/sessão/serviço/erros. `expo-location` e a mensagem de permissão nativa foram configurados; coordenadas não são persistidas pelo frontend. Backend, banco, contratos e PDFs preservados.
 
-### Cinco eventos mais próximos do evento aberto — 23/11/2026
+### Cinco locais mais próximos do evento aberto — atualizado em 24/11/2026
 
-A seção de detalhes agora apresenta publicamente até cinco outras programações ativas/futuras, ordenadas pela distância PostGIS até o evento aberto e sem raio máximo. Um resultado distante aparece quando for a única alternativa e sai das cinco primeiras posições conforme eventos mais próximos forem cadastrados. A mudança pontual atingiu controller, app service/mapping, service, repository e frontend; não houve alteração de schema, migration ou PDF. Build do backend, ESLint e TypeScript aprovados. Consulta SQL somente leitura no banco real confirmou a ordem por distância (226,3 m antes de 601,8 m) para os dados atuais. O protótipo externo configurado não foi localizado neste computador.
+A seção “Locais próximos” apresenta até cinco programações ou estabelecimentos, ordenados pela distância real até o evento aberto. O frontend reutiliza `Nearby/GetNearMe` com a coordenada resolvida do evento, ignora o próprio evento e avança páginas quando necessário; programações mantêm sua categoria e abrem os detalhes, enquanto hosts recebem o rótulo Estabelecimento e abrem Comércio. ESLint, TypeScript e consulta HTTP mista aprovados. Nenhum arquivo de backend, contrato, banco ou PDF foi alterado nesta atualização; `GetNearProgramming` permanece disponível para outros consumidores.
 
 ### Dados demonstrativos no Recife Antigo — 23/11/2026
 
@@ -1470,3 +1546,90 @@ O refinamento seguinte condensou também os textos e reduziu o padding vertical 
 ### Frontend conectado aos contratos existentes — 24/11/2026
 
 Comércio agora lista e filtra hosts reais por `HostFilter` e consulta suas programações por `Programming/Filter`. O Painel usa hosts do usuário, perfil, assinatura, resumo, série diária e ranking reais, preservando demonstração identificada quando o plano retorna `403`. Explorar sincroniza favoritos de programação com a conta autenticada, mantém o modo local para visitantes e hosts, e permite consultar/salvar até três preferências de categoria. Nenhuma rota ou contrato de backend foi criada para esta etapa; ESLint e TypeScript aprovados, PDFs preservados.
+
+#### Destaques em faixa horizontal — 24/11/2026
+
+“Destaques da semana” em `/explorar` agora usa cards em scroll horizontal com drag/toque, encaixe e prévia do próximo item. Dados, favoritos e navegação para detalhes continuam inalterados; sem mudança de backend ou PDF.
+
+#### Mais próximos dentro de Explorar — 24/11/2026
+
+Explorar ganhou, entre Favoritos e as categorias, uma faixa horizontal com eventos e estabelecimentos de `Nearby/GetNearMe`. A tela exibe cinco itens ordenados pela distância e “Mostrar mais” avança de cinco em cinco, carregando novas páginas quando necessário. A permissão de localização continua explícita quando ainda não foi concedida; sem alteração de backend ou PDF.
+
+#### Categorias combináveis no mapa — 24/11/2026
+
+“Perto de você” agora exibe todas as categorias ativas como bullets multisseleção abaixo de “Mais próximos primeiro”. O frontend envia `CategoriesId` repetido, e `GetNearMe` filtra antes da ordenação/paginação por correspondência com qualquer categoria escolhida. Sem seleção, o resultado misto anterior é preservado. Build, ESLint, TypeScript e HTTP real aprovados; sem schema, migration ou PDF.
+
+#### Página de favoritos — 24/11/2026
+
+Criada a rota `/favoritos`, com programações e estabelecimentos salvos em rolagem vertical, acesso ao fluxo correspondente e remoção pelo coração preenchido. Visitantes usam os favoritos locais; quando há JWT, a página consulta e altera as programações favoritas pelos endpoints existentes e sincroniza as locais ainda não salvas na conta. Como não existe endpoint de favorito de host, estabelecimentos continuam locais. A aba está conectada e destacada na navegação inferior. ESLint, TypeScript e consulta pública de hosts aprovados; backend, banco, contratos, protótipo externo e PDFs preservados. Consulte [Arquitetura frontend e backend](08-arquitetura-frontend-backend.md).
+
+Correção: programações deixaram de ser descartadas por uma verificação de `isActive`, propriedade que não integra a resposta pública de detalhes. Eventos e estabelecimentos favoritados agora compartilham a listagem conforme o esperado.
+
+#### Detalhes com retorno ao ponto do mapa — 24/11/2026
+
+O card de programação selecionado em `/perto_de_voce` agora abre os detalhes pelo card inteiro ou pelo botão. A tela é empilhada sobre o mapa, e voltar recupera marcador, card, filtros, raio e rolagem anteriores; acessos sem histórico possuem fallback coerente com a origem. ESLint e TypeScript aprovados, sem alteração de backend, banco, contrato ou PDF.
+
+## Execução local — 25/11/2026
+
+Por solicitação do usuário, comandos para somente banco no Docker e API/frontend em dois terminais foram salvos em [rodar-local.md](rodar-local.md). Guia usa o banco existente na porta 5434 e mantém a precaução do Compose atual contra migrations automáticas. Conferência estática e inspeção dos containers realizadas; execução integrada pendente. Nenhum serviço iniciado, configuração do backend ou dado do banco alterado. PDFs preservados.
+## Carga fictícia Rosarinho — 25/11/2026
+
+Adicionados 75 estabelecimentos e 50 eventos fictícios no banco existente, preservando os dois hosts anteriores (total 77 hosts/50 eventos). Endereços e coordenadas aproximados para testes, com identificação explícita de demonstração. Sem migrations ou alteração de código da API. Contagens, vínculos, datas e reexecução sem duplicatas validados; frontend/API pendentes. Detalhes e script em [relatório da carga](validacoes/seed-rosarinho-2026-11-25.md). PDFs preservados.
+### Imagens da carga fictícia — 25/11/2026
+
+Adicionadas fotos ilustrativas externas aos 75 estabelecimentos e 50 eventos do lote Rosarinho, preservando os registros anteriores. URLs públicas verificadas e contagens 75/50 confirmadas em transação. Sem alteração de API, frontend, schema ou PDFs. Detalhes no [relatório da carga](validacoes/seed-rosarinho-2026-11-25.md); revisão visual pendente.
+### Pins de estabelecimentos — 25/11/2026
+
+Mapa Perto de você diferencia hosts com pins azuis e eventos com pins laranja, preservando fotos e seleção. Implementação somente no frontend. Registro e limites em [Arquitetura](08-arquitetura-frontend-backend.md). Revisão visual pendente; PDFs preservados.
+## Auditoria de migrations pendentes — 25/11/2026
+
+Branch PaginaGestaoHost comparada ao schema real: 21 migrations aplicadas, oito pendentes. Hosts.MinPrice/MaxPrice ausentes causam HTTP 500 nos detalhes. Atualização também cria assinaturas, interações, horários, roteiros e galerias. Auditoria READ ONLY encontrou 75 CNPJs fictícios incompatíveis com a restrição nova e nenhum CNPJ duplicado normalizado; não apagar registros. Users.isPro será removido pela migration; nenhum valor true encontrado. Nenhuma atualização aplicada. Relatório, efeitos e sequência recomendada: [auditoria do schema](validacoes/auditoria-schema-2026-11-25.md). Backup, revisão SQL e aplicação autorizada pendentes; PDFs preservados.
+## Modelo atual aplicado — 25/11/2026
+
+Após autorização, banco atualizado de 21 para 29 migrations em transação, com backup prévio. Corrigidos somente os 75 CNPJs fictícios para formato normalizado com verificadores; CNPJs dos hosts anteriores preservados. Mantidos 77 hosts/50 eventos, usuários, fotos e vínculos. Criadas as sete tabelas pendentes, preços anuláveis dos hosts e restrições previstas nas migrations; removido Users.isPro conforme a migration (nenhum true existente). Nenhum código ou migration alterado. API reiniciada e detalhes dos 50 eventos validados com HTTP 200/CORS; snapshot EF sem diferenças pendentes. SQL, backup, testes e limites em [atualização executada](validacoes/atualizacao-modelo-2026-11-25.md). Revisão visual e fluxos autenticados pendentes; PDFs preservados.
+## Funcionamento dos estabelecimentos fictícios — 25/11/2026
+
+Preenchidos dias e horários nas tabelas existentes para 50 hosts elegíveis (25 gastronomia/25 comércio), seguindo OpeningHoursService e OpeningHoursValidations. Os 25 produtores e dois hosts anteriores foram preservados. Gravados 350 dias/490 períodos, com intervalos, folgas e fechamento no dia seguinte. Validador real aprovou as 50 semanas; filtros HTTP e reexecução sem duplicatas conferidos. Sem alteração da pasta backend, schema, contratos ou PDFs. Detalhes, perfis e backup em [horários do lote](validacoes/horarios-rosarinho-2026-11-25.md). Revisão visual pendente.
+## Formulário de funcionamento do host — 25/11/2026
+
+A tela de cadastro/edição agora inclui semana de funcionamento para gastronomia/comércio, com dias abertos/fechados, intervalos, repetição de segunda para terça–sexta e fechamento no dia seguinte. Criação envia OpeningWeek no HostDTO existente; edição usa GET/PUT OpeningHours com JWT. Oferece salvar somente horários e recuperação de falha parcial sem reenviar dados empresariais. Validação de sete dias e sobreposição semanal, lint, TypeScript, sete testes, build web e cenários no Edge com API simulada aprovados. Nenhum arquivo do backend, banco ou pacote do projeto alterado. Detalhes em [formulário de funcionamento](validacoes/formulario-funcionamento-2026-11-25.md). Teste com conta real pendente; PDFs preservados.
+## Comércio no fluxo de gestão — 25/11/2026
+
+Corrigidas entradas de Comércio em Criar evento, Painel e Meus eventos para `/comercio?gestao=1`, com navbar do host, listagem autorizada dos próprios estabelecimentos e ações de edição/horários e gestão de eventos. Cadastro/edição iniciados ali retornam à mesma gestão. O catálogo público `/comercio` mantém o fluxo de descoberta. Sem fallback público em erros de sessão. Lint, TypeScript, exportação Web e navegação no Edge com API simulada validados; teste real pendente. Detalhes em [fluxo de Comércio do host](validacoes/fluxo-comercio-host-2026-11-25.md). Backend, banco e PDFs preservados.
+## Fundo do mapa sem bloqueio OSM — 25/11/2026
+
+Corrigido o fundo Access blocked/403 do mapa Perto de você: a camada raster foi substituída por OpenFreeMap vetorial com MapLibre integrado ao Leaflet. Preservados isolamento do iframe, pins, cores, fotos e seleção; créditos visíveis e mensagem de falha com nova tentativa. Nenhuma chave de backend exposta. Lint, TypeScript, build web e renderização/recuperação no Edge verificados com API/localização simuladas e mapa real da área visível. Backend e banco preservados. Detalhes e limites em [correção do mapa](validacoes/mapa-403-2026-11-25.md). PDFs preservados.
+
+## Detalhes clicáveis dos estabelecimentos — 25/11/2026
+
+Cards de estabelecimento agora abrem perfil com descrição, contato, funcionamento semanal e duas faixas horizontais de eventos próximos/anteriores, com descrições integrais. Fluxos do mapa e de gestão preservados. Na revisão autorizada de 25/11/2026, o endpoint de detalhes passou a ser público, com JWT opcional para quem já tem sessão; ações de gestão permanecem protegidas. Banco preservado. Lint, TypeScript, testes, exportação Web e interface no Edge com API simulada aprovados; build backend e sete verificações HTTP isoladas confirmaram acesso público e bloqueio de gestão sem sessão. Reinicie a API local. Integração real e protótipo externo não localizado permanecem pendentes. Consulte [implementação, validações e limites](validacoes/estabelecimento-detalhes-2026-11-25.md). PDFs preservados.
+
+## Home pública — 27/11/2026
+
+Implementada a rota `/home` como porta de entrada mobile do Perambulando, com hero da cidade, marca atual, entrada, criação de conta, navegação anônima para Explorar e acessos rápidos de Participante e Host. O retorno das telas de login e cadastro passou a apontar para a nova home; após autenticar, o usuário segue para `/explorar`. A rota `/` de criação de evento foi preservada para não alterar os atalhos de gestão já existentes. ESLint, TypeScript e `git diff --check` aprovados; validação visual no navegador permanece pendente. Mudança exclusiva do frontend, sem alteração de API, banco ou PDF.
+
+A home foi alinhada à paleta institucional azul-marinho, laranja, creme e branco. Os acessos rápidos agora conferem o JWT local: Participante segue para Explorar quando autenticado e para o cadastro de usuário quando visitante; Host segue para Meus eventos quando autenticado e para o cadastro de host quando visitante. O login permanece único para os dois perfis, conforme as rotas existentes.
+
+O fluxo de retorno do cadastro de host foi normalizado em 27/11/2026. Todas as entradas relevantes informam sua origem (`home`, cadastro de usuário, criação de evento, Painel, Meus eventos, Perfil ou gestão de Comércio), e o botão voltar resolve um destino explícito em vez de cair sempre em `/`. Abertura direta sem origem retorna à home para visitantes e a Meus eventos para uma sessão host já existente. Após cadastro bem-sucedido, a ação conduz ao contexto de origem ou à gestão de eventos. O Perfil também ganhou fallback para Explorar quando não existir histórico.
+
+Na tela Explorar, “Qual é a sua vibe?” passou a ser a primeira seção após o bloco de abertura, preservando consulta, limite de seis categorias e seleção que filtra as programações. O bloco dinâmico de resultados — “Destaques da semana” ou a categoria selecionada — acompanha a seção e aparece imediatamente abaixo dela. Em seguida, a faixa foi renomeada de “Estabelecimentos no Recife Antigo” para “Estabelecimentos no Recife”. Alteração somente de hierarquia visual e texto; consultas e backend preservados.
+
+## Incrementos do Painel PRO — 27/11/2026
+
+A branch remota `PaginaProHost` foi revisada e seus elementos úteis foram integrados seletivamente ao Painel atual. A Visão geral ganhou “Ideias para crescer”, com propostas de destaque da programação, presença nas buscas e vitrine do estabelecimento, ligadas à aba de assinatura. “Minha assinatura” ganhou os planos demonstrativos Essencial, Impulso e Destaque, benefícios, valores propostos, modal de detalhes e explicação do futuro checkout.
+
+A versão antiga não foi copiada integralmente porque substituía estatísticas e assinatura reais por dados fictícios. Foram preservados `GetAllHostsbyUserId`, `User/Profile`, `Subscription/MySubscription`, `Subscription/Activate`, `Subscription/Cancel` e os três endpoints de estatísticas. O plano Essencial não inclui visitas ou cliques; esse benefício aparece somente em Impulso e Destaque. Como o backend não recebe plano nem possui checkout, a interface identifica valores/planos como proposta e a ativação continua sendo somente o acesso PRO simulado já oferecido pela API. ESLint, TypeScript e `git diff --check` aprovados; revisão visual e teste autenticado permanecem pendentes. Backend, banco e PDFs preservados.
+
+## Navegação e proporções responsivas — 27/11/2026
+
+As navbars duplicadas foram substituídas por `AppBottomNav`, com dimensões, estados selecionados, tipografia e espaçamentos únicos. A variante host passou a ter somente Painel, Meus eventos, Criar evento e Comércio; Explorar foi removido de Painel, criação/edição, Meus eventos, gestão de Comércio e detalhes em contexto de gestão. A variante do participante mantém cinco ações e permite Perfil ou Comércio como último contexto.
+
+As telas principais e seus wrappers agora usam uma regra compartilhada de largura: ocupação integral até 600 px e, acima disso, margem de 24 px por lado com conteúdo limitado a 760 px. O ajuste cobre Home, autenticação, cadastro/edição de host e evento, Painel, Meus eventos, Explorar, Comércio, Favoritos, Perfil, Perto de você, detalhes, roteiro e assistente. A navbar limita internamente os itens a 620 px para preservar proporção em desktop. ESLint, TypeScript, `git diff --check` e exportação Web de todas as rotas aprovados. Revisão visual em dispositivos reais permanece pendente; backend, banco e PDFs preservados.
+
+Os símbolos textuais da navbar foram substituídos em 27/11/2026 por ícones Ionicons próprios para cada destino: grade, calendário, adição, estabelecimento, bússola, mapa, localização, coração e perfil. Criar evento deixou de usar o círculo elevado de 50 px e passou a ter a mesma área, alinhamento e escala visual dos demais itens, mantendo apenas o estado preenchido quando selecionado. O frontend passou a declarar `@expo/vector-icons`; rotas e contratos permaneceram inalterados.
+
+A variante do participante foi refinada na mesma data com uma associação visual única por função: bússola para Explorar, mapa para Roteiro, seta de navegação circular para Perto de você, coração para Favoritos e avatar circular para Perfil. Comércio mantém o ícone de estabelecimento quando ocupa o último destino. Os ícones alternam contorno e preenchimento no item selecionado sem alterar rótulos, rotas ou persistência.
+
+A página Perfil também passou a renderizar a navbar compartilhada com Perfil selecionado. Isso corrige a quebra de navegação que ocorria depois de entrar nessa tela e mantém acesso direto aos demais destinos do participante.
+
+Os avatares circulares dos cabeçalhos passaram a usar a inicial do nome devolvido por `GET /api/User/Profile` em 27/11/2026. O helper compartilhado `useUserInitial` reutiliza o JWT da sessão, normaliza a primeira letra em maiúscula e mantém cache por token. A regra alcança Painel, Criar evento, Meus eventos, gestão e catálogo de Comércio, Explorar, Roteiro, Perto de você, Favoritos e detalhes de programação; Perfil continua usando os próprios dados completos já carregados. Sem sessão ou em falha isolada da consulta, o marcador neutro `U` é mantido. Nenhuma letra de host ou usuário permanece fixa nessas telas.
